@@ -871,6 +871,41 @@
     return buka(kepala(liveTag) + '<div class="cc-grid-ops">' + kad1 + kad2 + "</div>" + (r.akanDatang ? "" : note("Paparan ringkasan sahaja untuk role anda. Butiran rekod tidak dipaparkan.")));
   }
 
+  /* ---------- Peringkat 5 (01/12/2026): F Team & Workload (SA / MG / PM sahaja) ----------
+   * Data: tasks.list sedia ada (sudah ditapis server ikut role) + senarai `pengguna` yang server pulangkan kepada pemberi tugas.
+   * SA / MG: semua pengguna aktif (bukan VIEWER). PM: dirinya + STAFF (skop BO-03). STAFF / VIEWER: tidak dipapar.
+   * "Selesai 30 hari" = status COMPLETED dan updated_at dalam 30 hari (tiada lajur tarikh selesai berasingan). */
+  /** Avatar ahli: gambar profil daripada staff.list (ST.list, sudah dimuat semasa app bermula) jika ada; klik = profil staf sedia ada (st-profil). */
+  function ccAvatar(p) {
+    const s = (ST.list || []).find((x) => x.emel === p.emel), ada = !!(s && s.foto);
+    return '<button type="button" class="avatar avatar-btn' + (ada ? " ada-foto" : "") + '" data-action="st-profil" data-emel="' + esc(p.emel) + '" title="Lihat profil" aria-label="Lihat profil ' + esc(namaPapar(p.nama || p.emel)) + '">' + stFotoHtml(s || p, "avatar-foto") + "</button>";
+  }
+  function ccPasukan() {
+    const u = LIVE_USER, d = LD.tasks;
+    if (!["SUPER_ADMIN", "MANAGEMENT", "PROJECT_MANAGER"].includes(u.role)) return "";
+    const kepala = (sub) => ccSeksyen("cc-pasukan-tajuk", "Pasukan & Beban Kerja", sub, routeLink("tasks", "Buka Tasks") + liveTagDev);
+    const buka = (isi) => '<section class="dash-cc cc-blok" aria-labelledby="cc-pasukan-tajuk">' + isi + "</section>";
+    if (LD.err.tasks) return buka(kepala("") + '<div class="cc-kad"><div class="empty"><p>' + esc(LD.err.tasks) + '</p><button type="button" class="btn" data-action="live-reload" data-kind="tasks">Cuba lagi</button></div></div>');
+    if (!d) return buka(kepala("") + '<div class="cc-kad">' + ccRangka(4) + "</div>");
+    const t = d.tasks || [], had = new Date(Date.parse(TODAY + "T00:00:00Z") - 30 * 864e5).toISOString().slice(0, 10);
+    const ahli = (d.pengguna || []).filter((p) => u.role !== "PROJECT_MANAGER" || p.emel === u.emel || p.role === "STAFF");
+    const sasar = (x, e) => [x.primary_assignee].concat(String(x.team || "").split(",").map((s) => s.trim())).includes(e);
+    const baris = ahli.map((p) => {
+      const milik = t.filter((x) => sasar(x, p.emel));
+      const terbuka = milik.filter((x) => !["COMPLETED", "CANCELLED"].includes(x.status));
+      return { p, terbuka: terbuka.length, lewat: terbuka.filter(ltOverdue).length, terima: terbuka.filter((x) => x.acceptance === "PENDING" && x.primary_assignee === p.emel).length,
+        selesai: milik.filter((x) => x.status === "COMPLETED" && String(x.updated_at || "").slice(0, 10) >= had).length };
+    }).sort((a, b) => b.terbuka - a.terbuka || b.lewat - a.lewat || String(a.p.nama).localeCompare(String(b.p.nama)));
+    const maks = Math.max(1, ...baris.map((b) => b.terbuka));
+    const sub = (u.role === "PROJECT_MANAGER" ? "Anda dan staf. " : "") + baris.length + " orang · ikut tugasan yang anda boleh lihat";
+    if (!baris.length) return buka(kepala(sub) + '<div class="cc-kad">' + ccKosong("Tiada ahli pasukan untuk dipapar.") + "</div>");
+    const sel = (n, nada, label) => '<span class="cc-pasukan-n' + (n && nada ? " " + ccNada(nada) : "") + '" title="' + esc(label) + '"><b class="tnum">' + n + '</b><span class="small">' + esc(label) + "</span></span>";
+    const isi = '<ul class="cc-pasukan">' + baris.map((b) => '<li><div class="cc-pasukan-nama">' + ccAvatar(b.p) + "<div><strong>" + esc(namaPapar(b.p.nama || b.p.emel)) + (b.p.emel === u.emel ? ' <span class="badge info">Anda</span>' : "") + '</strong><span class="small">' + esc(LIVE.roleLabel(b.p.role)) + "</span></div></div>" +
+      '<div class="cc-pasukan-bar">' + ccBar([{ nilai: b.lewat, nada: "bad" }, { nilai: b.terbuka - b.lewat, nada: "aksen" }], maks, b.terbuka + " tugasan terbuka, " + b.lewat + " lewat") + "</div>" +
+      '<div class="cc-pasukan-angka">' + sel(b.terbuka, "", "Terbuka") + sel(b.lewat, "bad", "Lewat") + sel(b.terima, "warn", "Perlu diterima") + sel(b.selesai, "good", "Selesai 30 hari") + "</div></li>").join("") + "</ul>";
+    return buka(kepala(sub) + '<div class="cc-kad">' + isi + "</div>");
+  }
+
   /* ---------- Peringkat 3 (01/12/2026): C Priority Attention Centre + D Project Portfolio ----------
    * Amaran disusun ikut keutamaan audit (seksyen 3C). Setiap "Lihat senarai" membuka penapis sedia ada yang kiraannya sama. */
   const ccKadKepala = (tajuk, sub, kanan) => '<div class="cc-kad-kepala"><div><h3>' + esc(tajuk) + "</h3>" + (sub ? '<p class="small">' + esc(sub) + "</p>" : "") + "</div>" + (kanan ? '<div class="cc-seksyen-kanan">' + kanan + "</div>" : "") + "</div>";
@@ -980,7 +1015,7 @@
     const operasi = ccOperasi(viewer); // E (D12–D16); liveOpsSummary() kekal tersedia tetapi tidak lagi dipanggil di sini
     quick.push('<a class="btn" href="#operations">Buka Operations</a>');
     return '<section class="banner" aria-labelledby="welcome"><p class="banner-eyebrow">' + dayName + ", " + fmtDate(TODAY) + " · Sri Cheras Enterprise · " + esc(LIVE.roleLabel(u.role)) + (u.jawatan ? " · " + esc(u.jawatan) : "") + '</p><h1 id="welcome">' + greet + ", " + esc(namaPapar(u.nama || u.emel)) + '</h1><p class="lead">' + lead + "</p>" +
-      '<div class="quick"><h2>Quick Actions</h2><div class="quick-row">' + quick.join("") + "</div></div></section>" + kpiCc + tugasanPanel + operasi;
+      '<div class="quick"><h2>Quick Actions</h2><div class="quick-row">' + quick.join("") + "</div></div></section>" + kpiCc + tugasanPanel + operasi + (viewer ? "" : ccPasukan());
   }
   const viewDashboard = () => (LIVE_USER ? liveDashboard() : ({ executive: dashExecutive, management: dashManagement, pm: dashPm, staff: dashStaff, viewer: dashViewer }[POLICY.dashboard])());
 

@@ -1058,6 +1058,29 @@ button.cc-kpi:hover .cc-kpi-pergi { color: var(--cc-aksen-teks); opacity: 1; }
 .cc-lengkap li > span:nth-child(2) { color: var(--cc-muted); }
 .cc-lengkap .cc-bar { grid-column: 1 / -1; }
 @media (max-width: 1023px) { .cc-grid-ops { grid-template-columns: minmax(0, 1fr); } }
+/* Peringkat 5: Pasukan & Beban Kerja */
+.cc-pasukan { list-style: none; margin: 0; padding: 0; display: grid; }
+.cc-pasukan li { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(120px, 1fr) auto; gap: var(--s4); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--cc-garis); }
+.cc-pasukan li:last-child { border-bottom: 0; }
+.cc-pasukan-nama { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.cc-pasukan-nama strong { display: block; color: var(--cc-slate); overflow-wrap: anywhere; }
+.cc-pasukan-nama .small { color: var(--cc-muted); }
+.cc-pasukan-nama .avatar { flex: none; }
+.cc-pasukan-angka { display: flex; gap: var(--s4); }
+.cc-pasukan-n { display: grid; justify-items: center; min-width: 64px; color: var(--cc-muted); }
+.cc-pasukan-n b { font-size: 18px; color: var(--cc-slate); }
+.cc-pasukan-n.cc-nada-bad b { color: var(--cc-bad); } .cc-pasukan-n.cc-nada-warn b { color: var(--cc-warn); } .cc-pasukan-n.cc-nada-good b { color: var(--cc-good); }
+.cc-pasukan-n .small { white-space: nowrap; }
+@media (max-width: 1023px) {
+  .cc-pasukan li { grid-template-columns: minmax(0, 1fr) auto; }
+  .cc-pasukan-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 639px) {
+  .cc-pasukan li { grid-template-columns: minmax(0, 1fr); }
+  .cc-pasukan-angka { justify-content: space-between; gap: var(--s2); }
+  .cc-pasukan-bar { grid-row: auto; }
+  .cc-pasukan-n { min-width: 0; }
+}
 @media (max-width: 1279px) { .cc-pj-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1023px) { .cc-grid-2 { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 639px) { .cc-pj-grid { grid-template-columns: minmax(0, 1fr); } }
