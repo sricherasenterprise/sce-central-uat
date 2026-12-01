@@ -875,6 +875,38 @@
    * Data: tasks.list sedia ada (sudah ditapis server ikut role) + senarai `pengguna` yang server pulangkan kepada pemberi tugas.
    * SA / MG: semua pengguna aktif (bukan VIEWER). PM: dirinya + STAFF (skop BO-03). STAFF / VIEWER: tidak dipapar.
    * "Selesai 30 hari" = status COMPLETED dan updated_at dalam 30 hari (tiada lajur tarikh selesai berasingan). */
+  /* ---------- Peringkat 6 (01/12/2026): G Aktiviti Terkini, versi tanpa backend (K3) ----------
+   * Sumber: docs.list (dokumen ditambah / dikemas kini, oleh siapa) + tasks.list (updated_at + status semasa), kedua-duanya sudah ditapis server.
+   * Tiada sejarah "dari → ke" atau nama pengubah tugasan: itu memerlukan API dashboard.aktiviti (Approval Gate K3, belum diluluskan).
+   * STAFF: aktiviti tugasan sahaja (seksyen 4 audit). VIEWER: tidak dipapar. */
+  const ccMasa = (iso) => {
+    const t = new Date(iso); if (!iso || isNaN(t)) return "—";
+    const jam = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+    const hari = String(t.getDate()).padStart(2, "0") + "/" + String(t.getMonth() + 1).padStart(2, "0") + "/" + t.getFullYear();
+    return (isoKeHbt(TODAY) === hari ? "Hari ini" : hari) + ", " + jam;
+  };
+  function ccAktiviti() {
+    const staf = LIVE_USER.role === "STAFF", d = LD.tasks;
+    if (!staf && !DK.list && !DK.err) dkLoad();
+    if (!f("cc.akt") || staf) state.filters["cc.akt"] = staf ? "Tugasan" : f("cc.akt") || "Semua";
+    const jn = f("cc.akt"), item = [];
+    if (d && jn !== "Dokumen") (d.tasks || []).forEach((x) => { if (x.updated_at) item.push({ masa: x.updated_at, jenis: "tugasan", nada: x.status === "COMPLETED" ? "good" : x.status === "CANCELLED" ? "neutral" : ltOverdue(x) ? "bad" : "info",
+      tajuk: '<button type="button" class="text-link" data-action="lt-notif" data-id="' + esc(x.task_id) + '">' + esc(x.task_id + " · " + x.title) + "</button>",
+      butiran: '<span class="cc-akt-label">Tugasan dikemas kini</span> · ' + ltBadge(x) + " · " + esc((x.nama && x.nama.primary) || x.primary_assignee || "") }); });
+    if (!staf && DK.list && jn !== "Tugasan") DK.list.filter((x) => !x.tersembunyi).forEach((x) => {
+      const m = x.updated_at || x.created_at, baru = !x.updated_at || Math.abs(Date.parse(x.updated_at) - Date.parse(x.created_at)) < 120000;
+      if (m) item.push({ masa: m, jenis: "dokumen", nada: "aksen",
+        tajuk: '<button type="button" class="text-link" data-action="dk-lihat" data-id="' + esc(x.doc_id) + '">' + esc(x.tajuk) + "</button>",
+        butiran: '<span class="cc-akt-label">' + (baru ? "Dokumen ditambah" : "Dokumen dikemas kini") + "</span> · " + esc(x.kategori || "") + (x.oleh ? " · " + esc(namaPapar(x.oleh)) : "") });
+    });
+    item.sort((a, b) => (Date.parse(b.masa) || 0) - (Date.parse(a.masa) || 0));
+    const sedia = d && (staf || DK.list || DK.err);
+    const isi = !sedia ? ccRangka(5) : item.length ? '<ol class="cc-akt">' + item.slice(0, 15).map((x) => '<li class="' + ccNada(x.nada) + '"><span class="cc-akt-masa tnum">' + esc(ccMasa(x.masa)) + '</span><span class="cc-akt-titik" aria-hidden="true"></span><div class="cc-akt-isi"><div class="cc-akt-tajuk">' + x.tajuk + '</div><div class="cc-akt-butiran small">' + x.butiran + "</div></div></li>").join("") + "</ol>" : ccKosong("Tiada aktiviti untuk dipapar.");
+    const kanan = (staf ? "" : chips("cc.akt", ["Semua", "Tugasan", "Dokumen"])) + liveTagDev;
+    return '<section class="dash-cc cc-blok" aria-labelledby="cc-akt-tajuk">' + ccSeksyen("cc-akt-tajuk", "Aktiviti Terkini", staf ? "15 terkini daripada tugasan anda" : "15 terkini daripada tugasan dan dokumen yang anda boleh lihat", kanan) +
+      '<div class="cc-kad">' + isi + (DK.err && !staf && jn !== "Tugasan" ? '<p class="small muted">' + esc(DK.err) + "</p>" : "") + "</div></section>";
+  }
+
   /** Avatar ahli: gambar profil daripada staff.list (ST.list, sudah dimuat semasa app bermula) jika ada; klik = profil staf sedia ada (st-profil). */
   function ccAvatar(p) {
     const s = (ST.list || []).find((x) => x.emel === p.emel), ada = !!(s && s.foto);
@@ -1015,7 +1047,7 @@
     const operasi = ccOperasi(viewer); // E (D12–D16); liveOpsSummary() kekal tersedia tetapi tidak lagi dipanggil di sini
     quick.push('<a class="btn" href="#operations">Buka Operations</a>');
     return '<section class="banner" aria-labelledby="welcome"><p class="banner-eyebrow">' + dayName + ", " + fmtDate(TODAY) + " · Sri Cheras Enterprise · " + esc(LIVE.roleLabel(u.role)) + (u.jawatan ? " · " + esc(u.jawatan) : "") + '</p><h1 id="welcome">' + greet + ", " + esc(namaPapar(u.nama || u.emel)) + '</h1><p class="lead">' + lead + "</p>" +
-      '<div class="quick"><h2>Quick Actions</h2><div class="quick-row">' + quick.join("") + "</div></div></section>" + kpiCc + tugasanPanel + operasi + (viewer ? "" : ccPasukan());
+      '<div class="quick"><h2>Quick Actions</h2><div class="quick-row">' + quick.join("") + "</div></div></section>" + kpiCc + tugasanPanel + operasi + (viewer ? "" : ccPasukan() + ccAktiviti());
   }
   const viewDashboard = () => (LIVE_USER ? liveDashboard() : ({ executive: dashExecutive, management: dashManagement, pm: dashPm, staff: dashStaff, viewer: dashViewer }[POLICY.dashboard])());
 

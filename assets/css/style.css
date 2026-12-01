@@ -1058,6 +1058,24 @@ button.cc-kpi:hover .cc-kpi-pergi { color: var(--cc-aksen-teks); opacity: 1; }
 .cc-lengkap li > span:nth-child(2) { color: var(--cc-muted); }
 .cc-lengkap .cc-bar { grid-column: 1 / -1; }
 @media (max-width: 1023px) { .cc-grid-ops { grid-template-columns: minmax(0, 1fr); } }
+/* Peringkat 6: Aktiviti Terkini (garis masa) */
+.cc-akt { list-style: none; margin: 0; padding: 0; }
+.cc-akt li { position: relative; display: grid; grid-template-columns: 128px 14px minmax(0, 1fr); gap: var(--s3); padding: var(--s2) 0; }
+.cc-akt li::before { content: ""; position: absolute; left: calc(128px + var(--s3) + 6px); top: 0; bottom: 0; width: 2px; background: var(--cc-garis); }
+.cc-akt li:first-child::before { top: 14px; } .cc-akt li:last-child::before { bottom: calc(100% - 14px); }
+.cc-akt-masa { font-size: var(--fs-micro); color: var(--cc-muted); padding-top: 2px; text-align: right; }
+.cc-akt-titik { position: relative; z-index: 1; width: 14px; height: 14px; margin-top: 2px; border-radius: 50%; background: var(--cc-surface); border: 3px solid var(--cc-nada, var(--cc-garis-kuat)); }
+.cc-akt-tajuk { font-weight: 600; overflow-wrap: anywhere; }
+.cc-akt-tajuk .text-link { text-align: left; }
+.cc-akt-butiran { color: var(--cc-muted); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.cc-akt-label { color: var(--cc-slate); }
+@media (max-width: 639px) {
+  .cc-akt li { grid-template-columns: 14px minmax(0, 1fr); row-gap: 2px; }
+  .cc-akt li::before { left: 6px; }
+  .cc-akt-masa { grid-column: 2; grid-row: 1; text-align: left; padding: 0; }
+  .cc-akt-titik { grid-row: 1 / span 2; grid-column: 1; }
+  .cc-akt-isi { grid-column: 2; }
+}
 /* Peringkat 5: Pasukan & Beban Kerja */
 .cc-pasukan { list-style: none; margin: 0; padding: 0; display: grid; }
 .cc-pasukan li { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(120px, 1fr) auto; gap: var(--s4); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--cc-garis); }
