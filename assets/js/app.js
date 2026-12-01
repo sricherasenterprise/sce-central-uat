@@ -821,6 +821,80 @@
     return '<section class="dash-cc cc-blok" aria-labelledby="cc-kpi-tajuk">' + ccSeksyen("cc-kpi-tajuk", "Petunjuk Utama", "Data sebenar. Klik kad untuk buka senarai.") + ccKpiGrid(kad) + "</section>";
   }
 
+  /* ---------- Peringkat 3 (01/12/2026): C Priority Attention Centre + D Project Portfolio ----------
+   * Amaran disusun ikut keutamaan audit (seksyen 3C). Setiap "Lihat senarai" membuka penapis sedia ada yang kiraannya sama. */
+  const ccKadKepala = (tajuk, sub, kanan) => '<div class="cc-kad-kepala"><div><h3>' + esc(tajuk) + "</h3>" + (sub ? '<p class="small">' + esc(sub) + "</p>" : "") + "</div>" + (kanan ? '<div class="cc-seksyen-kanan">' + kanan + "</div>" : "") + "</div>";
+  const ccPergiBtn = (label, route, penapis) => {
+    if (!canRoute(route)) return "";
+    const k = Object.keys(penapis);
+    return '<button type="button" class="btn small" data-action="cc-pergi" data-route="' + esc(route) + '" data-key="' + esc(k.join("|")) + '" data-val="' + esc(k.map((x) => penapis[x]).join("|")) + '">' + esc(label) + "</button>";
+  };
+  const ccBila = (iso) => { const n = diffDays(iso, TODAY); return (n === 0 ? "Hari ini" : n === 1 ? "Esok" : "Dalam " + n + " hari") + " · " + isoKeHbt(iso); };
+  const ccSbBelumLengkap = (o) => o.lengkap && (!o.lengkap.gambar || !o.lengkap.lamanWeb || o.lengkap.akhbar === 0); // sama dengan DBKL → Belum lengkap
+  function ccAmaranSenarai() {
+    const staf = LIVE_USER.role === "STAFF", t = (LD.tasks && LD.tasks.tasks) || [], out = [];
+    // 1. Tugasan lewat, paling lama dahulu (skop role ditapis server)
+    const lw = t.filter(ltOverdue).sort((a, b) => a.due_date.localeCompare(b.due_date));
+    lw.slice(0, 3).forEach((x) => out.push({ nada: "bad", tajuk: x.task_id + " · " + x.title, butiran: "Lewat " + diffDays(TODAY, x.due_date) + " hari · " + ((x.nama && x.nama.primary) || x.primary_assignee || ""), aksi: btn("Buka", "lt-notif", "small", ' data-id="' + esc(x.task_id) + '"') }));
+    if (lw.length > 3) out.push({ nada: "bad", tajuk: "+" + (lw.length - 3) + " lagi tugasan lewat", aksi: ccPergiBtn("Lihat senarai", "tasks", { "lt.view": "Lewat", "lt.q": "" }) });
+    if (staf) return out; // STAFF: tugasan sahaja (seksyen 4 audit)
+    const prg = LD.program || [], ord = LD.order || [];
+    // 2. Program perlu semak (kategori sedia ada daripada backend)
+    const ps = prg.filter((p) => p.kategori === "Perlu semak").length;
+    if (ps) out.push({ nada: "warn", tajuk: ps + " program perlu semak", butiran: "Tarikh lepas, event belum selesai", aksi: ccPergiBtn("Lihat senarai", "programs", { "programs.type": "Semua", "live.kat": "Perlu semak", "live.q": "" }) });
+    // 3. Laporan belum ada: event selesai, tahap Report belum, tiada dokumen Laporan
+    if (LD.program && LD.order && DK.list && PJ.meta !== null) {
+      const lp = pjSemua().filter((p) => p.asal === "program" && p.status !== "BATAL" && p.tahapEff.event === "siap" && p.tahapEff.report === "belum" && !pjAdaDok(p, "Laporan")).sort((a, b) => (b.tarikh || "").localeCompare(a.tarikh || ""));
+      lp.slice(0, 2).forEach((p) => out.push({ nada: "warn", tajuk: "Laporan belum ada: " + p.nama, butiran: (PJ_JENIS[p.jenis] || p.jenis) + " · Event " + (isoKeHbt(p.tarikh) || "—"), aksi: (DK.bolehTambah ? btn("+ Laporan", "pj-laporan", "small", ' data-ref="' + esc(p.ref) + '"') : "") + btn("Buka", "pj-buka", "small", ' data-ref="' + esc(p.ref) + '"') }));
+      if (lp.length > 2) out.push({ nada: "warn", tajuk: "+" + (lp.length - 2) + " lagi program tanpa laporan", butiran: "Event selesai, Report belum ditanda" });
+    }
+    // 4. Fail signboard belum lengkap
+    const bl = ord.filter(ccSbBelumLengkap).length;
+    if (bl) out.push({ nada: "warn", tajuk: bl + " fail signboard belum lengkap", butiran: "Gambar, Laman Web atau Keratan Akhbar belum ada", aksi: ccPergiBtn("Lihat senarai", "dbkl", { "sb.st": "Belum lengkap", "sb.q": "" }) });
+    // 5. Program / pemasangan dalam 7 hari
+    const dekat = [];
+    prg.forEach((p) => { const d = pjTarikhIso(p.tarikh); if (d && d >= TODAY && diffDays(d, TODAY) <= 7 && !["Batal", "Ditangguh"].includes(p.kategori)) dekat.push({ d, tajuk: (PJ_JENIS[p.jenis] || p.jenis) + ": " + p.tetuan, butiran: p.lokasi || "" }); });
+    ord.forEach((o) => { const d = pjTarikhIso(o.tarikhPasang); if (o.status !== "SELESAI" && d && d >= TODAY && diffDays(d, TODAY) <= 7) dekat.push({ d, tajuk: "Pemasangan signboard: " + (o.tetuan || o.id), butiran: o.id + " · Kaedah " + o.kaedah }); });
+    dekat.sort((a, b) => a.d.localeCompare(b.d)).slice(0, 3).forEach((x) => out.push({ nada: "info", tajuk: x.tajuk, butiran: ccBila(x.d) + (x.butiran ? " · " + x.butiran : "") }));
+    return out;
+  }
+  /** C: amaran (kiri) + Tugasan Saya D6–D7 (kanan, isi sama seperti sebelum). */
+  function ccPerhatian(tugasanIsi, nTugasan) {
+    const a = LD.tasks ? ccAmaranSenarai() : null;
+    const kiri = '<div class="cc-kad">' + ccKadKepala("Amaran", a ? a.length + " perkara" : "") + (a ? ccSenaraiAmaran(a, "Tiada perkara mendesak sekarang.") : ccRangka(3)) + "</div>";
+    const kanan = '<div class="cc-kad cc-kad-fokus">' + ccKadKepala("Tugasan Saya", nTugasan + " perlu perhatian", routeLink("tasks", "Semua") + liveTagDev) + tugasanIsi + "</div>";
+    return '<section class="dash-cc cc-blok" aria-labelledby="cc-perhatian-tajuk">' + ccSeksyen("cc-perhatian-tajuk", "Perlu Perhatian", "Disusun ikut keutamaan: lewat, semakan, laporan, kelengkapan, 7 hari akan datang.") + '<div class="cc-grid-2">' + kiri + kanan + "</div></section>";
+  }
+  /** D: Portfolio projek (D8–D11). Kemajuan daripada rekod sebenar sahaja: tahap program, kelengkapan signboard, tugasan projek manual. */
+  function ccPortfolio() {
+    if (!LD.program && !LD.err.program) liveLoad("program");
+    if (!LD.order && !LD.err.order) liveLoad("order");
+    if (!DK.list && !DK.err) dkLoad();
+    if (!f("cc.pj.jenis")) state.filters["cc.pj.jenis"] = "Semua";
+    if (!f("cc.pj.status")) state.filters["cc.pj.status"] = "Aktif";
+    const sedia = LD.program && LD.order && DK.list, jn = f("cc.pj.jenis"), st = f("cc.pj.status");
+    const padan = (p) => (jn === "Semua" || (jn === "Comstra" && p.jenis === "COMSTRA") || (jn === "SLU" && /^SLU/.test(p.jenis)) || (jn === "Signboard" && p.asal === "order") || (jn === "Lain-lain" && p.asal === "manual")) &&
+      (st === "Semua" || (st === "Aktif" ? !["SELESAI", "BATAL"].includes(p.status) : p.status === "SELESAI"));
+    const list = sedia ? pjSemua().filter(padan).sort((a, b) => (b.tarikh || "").localeCompare(a.tarikh || "")) : [];
+    const kad = (p) => {
+      let kemajuan = "";
+      if (p.asal === "program") kemajuan = ccKemajuan([["event", "Event"], ["report", "Report"], ["submission", "Submission"]].filter(([t]) => p.tahapEff[t] !== "na").map(([t, n]) => ({ label: n, siap: p.tahapEff[t] === "siap" })));
+      else if (p.asal === "order" && p.src.lengkap) { const l = p.src.lengkap; kemajuan = ccKemajuan([{ label: "Gambar", siap: l.gambar > 0 }, { label: "Laman Web", siap: l.lamanWeb > 0 }].concat(l.akhbar === null ? [] : [{ label: "Akhbar", siap: l.akhbar > 0 }])); }
+      else if (p.asal === "manual") { const ak = p.tugasan.filter((x) => x.status !== "CANCELLED"), sp = ak.filter((x) => x.status === "COMPLETED").length; kemajuan = ak.length ? ccBar([{ nilai: sp, nada: "aksen" }], ak.length, sp + " daripada " + ak.length + " tugasan selesai") + '<p class="small cc-pj-meta">' + sp + " daripada " + ak.length + " tugasan selesai</p>" : '<p class="small cc-pj-meta">Belum ada tugasan</p>'; }
+      const butang = p.asal === "program" ? pjButangDok(p) : "";
+      return '<li class="cc-pj"><div class="cc-pj-kepala"><button type="button" class="text-link pj-nama" data-action="pj-buka" data-ref="' + esc(p.ref) + '">' + esc(p.nama) + "</button>" + pjBadge(p.status) + "</div>" +
+        '<p class="small cc-pj-meta">' + esc([PJ_JENIS[p.jenis] || p.jenis, p.rujukan || (p.asal === "program" ? "Tiada No. Fail" : p.ref)].join(" · ")) + "</p>" +
+        '<p class="small cc-pj-meta">' + esc([isoKeHbt(p.tarikh) || "Tarikh belum tetap", p.nota || "", "PM: " + (p.pm ? namaPapar(p.pm) : "—")].filter(Boolean).join(" · ")) + "</p>" +
+        '<div class="cc-pj-kemajuan">' + kemajuan + "</div>" +
+        (p.asal === "program" ? '<span class="pj-tanda-baris">' + pjTandaDok(p, "Laporan", "Laporan") + pjTandaDok(p, "Surat Jemputan", "Surat jemputan") + "</span>" : "") +
+        (butang ? '<div class="cc-pj-butang">' + butang + "</div>" : "") + "</li>";
+    };
+    const isi = !sedia ? (LD.err.program || LD.err.order || DK.err ? '<p class="muted small">' + esc(LD.err.program || LD.err.order || DK.err) + "</p>" : ccRangka(4))
+      : list.length ? '<ul class="cc-pj-grid">' + list.slice(0, 6).map(kad).join("") + "</ul>" : ccKosong("Tiada projek dalam penapis ini.");
+    return '<section class="dash-cc cc-blok" aria-labelledby="cc-pj-tajuk">' + ccSeksyen("cc-pj-tajuk", "Portfolio Projek", sedia ? list.length + " projek" + (list.length > 6 ? ", 6 terkini dipapar" : "") : "", routeLink("projects", "Semua projek") + liveTag) +
+      '<div class="toolbar cc-pj-toolbar">' + chips("cc.pj.jenis", ["Semua", "Comstra", "SLU", "Signboard", "Lain-lain"]) + '<span class="chips-sep" aria-hidden="true"></span>' + chips("cc.pj.status", ["Aktif", "Selesai", "Semua"]) + "</div>" + isi + "</section>";
+  }
+
   /* UAT: dashboard mod LIVE hanya data sebenar (tiada persona atau panel contoh). */
   function liveDashboard() {
     const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date());
@@ -840,17 +914,18 @@
       if (LD.tasks && LD.tasks.bolehCipta) quick.push(btn("+ Tugasan Baharu", "lt-new", "primary"));
       quick.push('<a class="btn" href="#tasks">Buka Tasks</a>');
       const senarai = semak.concat(saya.filter((x) => !semak.includes(x))).slice(0, 6);
-      tugasanPanel = '<section class="panel panel-fokus" style="margin-top:16px">' + panelHead("Tugasan Saya", senarai.length + " perlu perhatian", routeLink("tasks", "Semua"), liveTagDev) +
-        (!LD.tasks ? '<p class="muted small" role="status">Memuatkan…</p>' : senarai.length ? '<ul class="live-list">' + senarai.map((x) => '<li><button type="button" class="text-link tnum" data-action="lt-notif" data-id="' + esc(x.task_id) + '">' + esc(x.task_id) + "</button><span>" + esc(x.title) + " · " + ltBadge(x) + '</span><span class="muted small">' + (x.reviewer === me && x.status === "PENDING_REVIEW" ? "Menunggu semakan anda" : "Tarikh akhir " + (x.due_date ? fmtDate(x.due_date) : "—")) + "</span></li>").join("") + "</ul>" : '<p class="muted small">Tiada tugasan yang perlu perhatian. 👍</p>') + "</section>";
+      // D6 (isi sama seperti sebelum peringkat 3): semakan saya dahulu, kemudian tugasan saya; klik ID = lt-notif
+      const tugasanIsi = !LD.tasks ? '<p class="muted small" role="status">Memuatkan…</p>' : senarai.length ? '<ul class="live-list">' + senarai.map((x) => '<li><button type="button" class="text-link tnum" data-action="lt-notif" data-id="' + esc(x.task_id) + '">' + esc(x.task_id) + "</button><span>" + esc(x.title) + " · " + ltBadge(x) + '</span><span class="muted small">' + (x.reviewer === me && x.status === "PENDING_REVIEW" ? "Menunggu semakan anda" : "Tarikh akhir " + (x.due_date ? fmtDate(x.due_date) : "—")) + "</span></li>").join("") + "</ul>" : '<p class="muted small">Tiada tugasan yang perlu perhatian. 👍</p>';
+      tugasanPanel = () => ccPerhatian(tugasanIsi, senarai.length);
     }
     // Peringkat 2: butang tambahan ikut kebenaran sedia ada (selepas + Tugasan Baharu, sebelum pautan Buka …)
     let kpiCc = "";
     if (!viewer) {
       ccPastikanPj();
-      const panel = pjPanelDashboard(); // dipanggil dahulu supaya data Program / Order / Dokumen mula dimuat
+      const panel = ccPortfolio(); // D8–D11 (menggantikan pjPanelDashboard, yang kekal tersedia); memulakan muat Program / Order / Dokumen
       quick.splice(quick.length - 1, 0, ...ccQuickTambahan());
       kpiCc = ccKpiEksekutif();
-      tugasanPanel += panel;
+      tugasanPanel = tugasanPanel() + panel;
     }
     quick.push('<a class="btn" href="#operations">Buka Operations</a>');
     return '<section class="banner" aria-labelledby="welcome"><p class="banner-eyebrow">' + dayName + ", " + fmtDate(TODAY) + " · Sri Cheras Enterprise · " + esc(LIVE.roleLabel(u.role)) + (u.jawatan ? " · " + esc(u.jawatan) : "") + '</p><h1 id="welcome">' + greet + ", " + esc(namaPapar(u.nama || u.emel)) + '</h1><p class="lead">' + lead + "</p>" +

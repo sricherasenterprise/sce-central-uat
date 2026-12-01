@@ -1022,6 +1022,27 @@ button.cc-kpi:hover .cc-kpi-pergi { color: var(--cc-aksen-teks); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .cc-rangka span { animation: none; } button.cc-kpi { transition: none; } }
 /* Blok seksyen dalam Dashboard sedia ada (peringkat 2) */
 .dash-cc.cc-blok { margin: 0 0 var(--s4); }
+/* Peringkat 3: Perlu Perhatian (2 kad) + Portfolio Projek */
+.cc-grid-2 { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s3); align-items: start; }
+.cc-kad-kepala { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s3); }
+.cc-kad-kepala h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--cc-slate); }
+.cc-kad-kepala p { margin: 2px 0 0; color: var(--cc-muted); }
+.cc-kad-fokus { border-color: var(--cc-aksen); box-shadow: inset 4px 0 0 var(--cc-aksen); }
+.cc-kad-fokus .live-list li { border: 1px solid var(--cc-garis); border-radius: var(--cc-r-sm); padding: var(--s3); }
+.cc-kad-fokus .live-list li:last-child { border-bottom: 1px solid var(--cc-garis); }
+.cc-pj-toolbar { margin-bottom: var(--s3); }
+.cc-pj-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.cc-pj { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: var(--s4); background: var(--cc-surface); border: 1px solid var(--cc-garis); border-radius: var(--cc-r); }
+.cc-pj-kepala { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }
+.cc-pj-kepala .pj-nama { text-align: left; font-weight: 600; overflow-wrap: anywhere; }
+.cc-pj-kepala .badge { flex: none; }
+.cc-pj-meta { margin: 0; color: var(--cc-muted); overflow-wrap: anywhere; }
+.cc-pj-kemajuan { margin: var(--s2) 0 var(--s1); }
+.cc-pj-kemajuan .cc-bar + .cc-pj-meta { margin-top: 4px; }
+.cc-pj-butang { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: var(--s2); }
+@media (max-width: 1279px) { .cc-pj-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1023px) { .cc-grid-2 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 639px) { .cc-pj-grid { grid-template-columns: minmax(0, 1fr); } }
 /* Responsif: tablet 3 lajur, telefon 2 lajur */
 @media (max-width: 1279px) { .cc-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 639px) {
