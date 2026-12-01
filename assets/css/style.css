@@ -1040,6 +1040,24 @@ button.cc-kpi:hover .cc-kpi-pergi { color: var(--cc-aksen-teks); opacity: 1; }
 .cc-pj-kemajuan { margin: var(--s2) 0 var(--s1); }
 .cc-pj-kemajuan .cc-bar + .cc-pj-meta { margin-top: 4px; }
 .cc-pj-butang { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: var(--s2); }
+/* Peringkat 4: Pemantauan Operasi */
+.cc-grid-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); align-items: start; }
+.cc-mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.cc-mini-grid.cc-mini-4, .cc-mini-grid.cc-mini-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cc-mini-grid.cc-mini-1 { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 639px) { .cc-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cc-mini-grid .cc-kpi { min-height: 92px; padding: var(--s3); }
+.cc-mini-grid .cc-kpi-nilai { font-size: 22px; }
+.cc-ops-blok { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--cc-garis); }
+.cc-legenda { list-style: none; margin: var(--s2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px var(--s4); font-size: var(--fs-micro); color: var(--cc-muted); }
+.cc-legenda li { display: inline-flex; align-items: center; gap: 6px; }
+.cc-legenda b { color: var(--cc-slate); }
+.cc-legenda-titik { width: 8px; height: 8px; border-radius: 50%; background: var(--cc-nada); }
+.cc-lengkap { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.cc-lengkap li { display: grid; grid-template-columns: 1fr auto; gap: 4px var(--s3); font-size: var(--fs-label); color: var(--cc-slate); }
+.cc-lengkap li > span:nth-child(2) { color: var(--cc-muted); }
+.cc-lengkap .cc-bar { grid-column: 1 / -1; }
+@media (max-width: 1023px) { .cc-grid-ops { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1279px) { .cc-pj-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1023px) { .cc-grid-2 { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 639px) { .cc-pj-grid { grid-template-columns: minmax(0, 1fr); } }

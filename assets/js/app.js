@@ -821,6 +821,56 @@
     return '<section class="dash-cc cc-blok" aria-labelledby="cc-kpi-tajuk">' + ccSeksyen("cc-kpi-tajuk", "Petunjuk Utama", "Data sebenar. Klik kad untuk buka senarai.") + ccKpiGrid(kad) + "</section>";
   }
 
+  /* ---------- Peringkat 4 (01/12/2026): E Pemantauan Operasi (menggantikan liveOpsSummary di Dashboard; fungsi itu kekal) ----------
+   * D12: 5 angka dashboard.summary (VIEWER: semua 5; role lain: Event selesai & Signboard aktif sudah dalam KPI B, jadi tidak diulang).
+   * D13 / D14: senarai Program Akan Datang dan Signboard Aktif (markup sama). D15: Cuba lagi. D16: nota VIEWER.
+   * Kelengkapan signboard (K1): kiraan sebenar Gambar / Laman Web / Akhbar daripada ops.signboard.list, bukan aliran rekaan. */
+  function ccOperasi(viewer) {
+    const kepala = (kanan) => ccSeksyen("cc-ops-tajuk", "Pemantauan Operasi", "Program & Event dan Fail Signboard Kaedah 3A / 3B.", kanan);
+    const buka = (isi) => '<section class="dash-cc cc-blok" aria-labelledby="cc-ops-tajuk">' + isi + "</section>";
+    if (LD.err.ringkasan) return buka(kepala(liveTag) + '<div class="cc-kad"><div class="empty"><p>' + esc(LD.err.ringkasan) + '</p><button type="button" class="btn" data-action="live-reload" data-kind="ringkasan">Cuba lagi</button></div></div>');
+    if (!LD.ringkasan) { liveLoad("ringkasan"); return buka(kepala(liveTag) + '<div class="cc-grid-ops"><div class="cc-kad">' + ccRangka(4) + '</div><div class="cc-kad">' + ccRangka(4) + "</div></div>"); }
+    const r = LD.ringkasan, k = r.kategori || {}, j = r.ikutJenis || {};
+    const aktif = r.jumlahProgram - (k.Batal || 0) - (k.Ditangguh || 0) - (k["Pertemuan Parlimen"] || 0);
+    const prg = (kat) => ({ "programs.type": "Semua", "live.kat": kat, "live.q": "" });
+    // Kad 1: Program & Event
+    const s1 = [ccKpi({ label: "Program direkod", nilai: r.jumlahProgram, sub: "COMSTRA " + (j.COMSTRA || 0) + " · SLU " + (j.SLU || 0) + " · Parlimen " + (j["SLU PARLIMEN"] || 0), nada: "aksen", route: "programs", penapis: prg("Semua") })];
+    if (viewer) s1.push(ccKpi({ label: "Event selesai", nilai: pct(k.Selesai || 0, aktif) + "%", sub: (k.Selesai || 0) + " daripada " + aktif + " program aktif", nada: "good", route: "programs", penapis: prg("Selesai") }));
+    s1.push(ccKpi({ label: "Akan datang", nilai: k["Akan datang"] || 0, sub: "Program bertarikh hari ini atau selepas", nada: "info", route: "programs", penapis: prg("Akan datang") }));
+    s1.push(ccKpi({ label: "Perlu semak", nilai: k["Perlu semak"] || 0, sub: "Tarikh lepas, event belum selesai", nada: (k["Perlu semak"] || 0) ? "warn" : "neutral", route: "programs", penapis: prg("Perlu semak") }));
+    const lain = r.jumlahProgram - (k.Selesai || 0) - (k["Akan datang"] || 0) - (k["Perlu semak"] || 0);
+    const leg = [["Selesai", k.Selesai || 0, "good"], ["Akan datang", k["Akan datang"] || 0, "info"], ["Perlu semak", k["Perlu semak"] || 0, "warn"], ["Lain-lain", lain, "neutral"]];
+    const pecahan = ccBar(leg.map(([, n, nd]) => ({ nilai: n, nada: nd })), r.jumlahProgram, "Program mengikut kategori") +
+      '<ul class="cc-legenda">' + leg.map(([l, n, nd]) => '<li class="' + ccNada(nd) + '"><span class="cc-legenda-titik" aria-hidden="true"></span><span>' + esc(l) + '</span><b class="tnum">' + n + "</b></li>").join("") + "</ul>";
+    const up = r.akanDatang ? (r.akanDatang.length ? '<ul class="live-list">' + r.akanDatang.map((p) => '<li><span class="tnum">' + fmtDate(p.tarikh) + "</span><span>" + esc(p.jenis) + " · " + esc(p.tetuan) + '</span><span class="muted small">' + esc(p.lokasi || "") + "</span></li>").join("") + "</ul>" : '<p class="muted small">Tiada program akan datang dalam rekod.</p>') : "";
+    const kad1 = '<div class="cc-kad">' + ccKadKepala("Program & Event", "Comstra, SLU dan SLU Parlimen", routeLink("programs", "Buka")) + '<div class="cc-mini-grid cc-mini-' + s1.length + '">' + s1.join("") + "</div>" +
+      '<div class="cc-ops-blok">' + pecahan + "</div>" + (r.akanDatang ? '<div class="cc-ops-blok">' + ccKadKepala("Program Akan Datang", r.akanDatang.length + " terdekat", liveTag) + up + "</div>" : "") + "</div>";
+    // Kad 2: Signboard 3A / 3B
+    const ord = viewer ? null : LD.order, sa = ord ? ord.filter((o) => o.status !== "SELESAI") : null;
+    const sb = (penapis) => Object.assign({ "sb.q": "" }, penapis);
+    const s2 = [];
+    if (viewer || !sa) s2.push(ccKpi({ label: "Fail signboard aktif", nilai: r.orderAktif + " / " + r.orderJumlah, sub: "Status belum Selesai", nada: "aksen", route: "dbkl", penapis: sb({ "sb.st": "Aktif" }) }));
+    if (sa) {
+      // Tiada penapis Kaedah di DBKL; kad tidak boleh diklik supaya angka tidak bercanggah dengan senarai
+      s2.push(ccKpi({ label: "Kaedah 3A aktif", nilai: sa.filter((o) => o.kaedah === "3A").length, sub: "Signboard + akhbar", nada: "aksen" }));
+      s2.push(ccKpi({ label: "Kaedah 3B aktif", nilai: sa.filter((o) => o.kaedah === "3B").length, sub: "Signboard sahaja", nada: "aksen" }));
+      const bl = ord.filter(ccSbBelumLengkap).length;
+      s2.push(ccKpi({ label: "Belum lengkap", nilai: bl, sub: "Gambar, Laman Web atau Akhbar", nada: bl ? "warn" : "good", route: "dbkl", penapis: sb({ "sb.st": "Belum lengkap" }) }));
+    }
+    let lengkap = "";
+    if (sa && sa.length) {
+      const baris = (label, ada, asas) => '<li><span>' + esc(label) + '</span><span class="tnum small">' + ada + " daripada " + asas + " fail</span>" + ccBar([{ nilai: ada, nada: ada === asas ? "good" : "aksen" }], asas, label + ": " + ada + " daripada " + asas) + "</li>";
+      const l = (x) => x.lengkap || {}, a3 = sa.filter((o) => l(o).akhbar !== null && l(o).akhbar !== undefined);
+      lengkap = '<div class="cc-ops-blok">' + ccKadKepala("Kelengkapan fail aktif", "Bilangan fail yang sudah ada bahan") + '<ul class="cc-lengkap">' +
+        baris("Gambar", sa.filter((o) => l(o).gambar > 0).length, sa.length) + baris("Laman Web", sa.filter((o) => l(o).lamanWeb > 0).length, sa.length) +
+        (a3.length ? baris("Akhbar", a3.filter((o) => l(o).akhbar > 0).length, a3.length) : "") + "</ul></div>";
+    }
+    const ordList = r.orderTertunggak ? (r.orderTertunggak.length ? '<ul class="live-list">' + r.orderTertunggak.map((o) => '<li><span class="tnum">' + esc(o.id) + "</span><span>" + esc(o.tetuan) + " · Kaedah " + esc(o.kaedah) + "</span></li>").join("") + "</ul>" : '<p class="muted small">Tiada fail signboard aktif.</p>') : "";
+    const kad2 = '<div class="cc-kad">' + ccKadKepala("Signboard Kaedah 3A / 3B", "Fail Signboard DEV", routeLink("dbkl", "Buka")) + '<div class="cc-mini-grid cc-mini-' + s2.length + '">' + s2.join("") + "</div>" + lengkap +
+      (r.orderTertunggak ? '<div class="cc-ops-blok">' + ccKadKepala("Signboard Aktif", r.orderTertunggak.length + " fail", liveTagDev) + ordList + "</div>" : "") + "</div>";
+    return buka(kepala(liveTag) + '<div class="cc-grid-ops">' + kad1 + kad2 + "</div>" + (r.akanDatang ? "" : note("Paparan ringkasan sahaja untuk role anda. Butiran rekod tidak dipaparkan.")));
+  }
+
   /* ---------- Peringkat 3 (01/12/2026): C Priority Attention Centre + D Project Portfolio ----------
    * Amaran disusun ikut keutamaan audit (seksyen 3C). Setiap "Lihat senarai" membuka penapis sedia ada yang kiraannya sama. */
   const ccKadKepala = (tajuk, sub, kanan) => '<div class="cc-kad-kepala"><div><h3>' + esc(tajuk) + "</h3>" + (sub ? '<p class="small">' + esc(sub) + "</p>" : "") + "</div>" + (kanan ? '<div class="cc-seksyen-kanan">' + kanan + "</div>" : "") + "</div>";
@@ -927,9 +977,10 @@
       kpiCc = ccKpiEksekutif();
       tugasanPanel = tugasanPanel() + panel;
     }
+    const operasi = ccOperasi(viewer); // E (D12–D16); liveOpsSummary() kekal tersedia tetapi tidak lagi dipanggil di sini
     quick.push('<a class="btn" href="#operations">Buka Operations</a>');
     return '<section class="banner" aria-labelledby="welcome"><p class="banner-eyebrow">' + dayName + ", " + fmtDate(TODAY) + " · Sri Cheras Enterprise · " + esc(LIVE.roleLabel(u.role)) + (u.jawatan ? " · " + esc(u.jawatan) : "") + '</p><h1 id="welcome">' + greet + ", " + esc(namaPapar(u.nama || u.emel)) + '</h1><p class="lead">' + lead + "</p>" +
-      '<div class="quick"><h2>Quick Actions</h2><div class="quick-row">' + quick.join("") + "</div></div></section>" + kpiCc + tugasanPanel + '<div style="margin-top:16px">' + liveOpsSummary() + "</div>";
+      '<div class="quick"><h2>Quick Actions</h2><div class="quick-row">' + quick.join("") + "</div></div></section>" + kpiCc + tugasanPanel + operasi;
   }
   const viewDashboard = () => (LIVE_USER ? liveDashboard() : ({ executive: dashExecutive, management: dashManagement, pm: dashPm, staff: dashStaff, viewer: dashViewer }[POLICY.dashboard])());
 
