@@ -19,7 +19,7 @@ window.SCE_KAMUS_EN = {
   /* ---- Umum: butang & tindakan ---- */
   "Semua": "All", "Buka": "Open", "Tutup": "Close", "Lihat": "View", "Simpan": "Save", "Batal": "Cancel", "Tambah": "Add", "Buang": "Remove",
   "Padam": "Delete", "Sunting": "Edit", "Seterusnya": "Next", "Mula": "Start", "Cari": "Search", "Susun": "Sort", "Terbaru": "Newest",
-  "Nama A–Z": "Name A–Z", "Cuba lagi": "Try again", "Muat Naik": "Upload", "Muat naik": "Upload", "Memuatkan…": "Loading…", "Memuatkan": "Loading",
+  "Nama A–Z": "Name A–Z", "Cuba lagi": "Try again", "Muat Naik": "Upload", "Muat naik": "Upload", "Memuatkan…": "Loading…", "Tiada rekod.": "No records.", "Lihat senarai": "View list", "Tugasan terbuka": "Open tasks", "Tugasan lewat": "Overdue tasks", "Signboard aktif": "Active signboards", "Petunjuk Utama": "Key Indicators", "Semakan anda": "Your reviews", "Tiada tugasan lewat": "No overdue tasks", "Gagal dimuatkan": "Failed to load", "Buka Quotation": "Open Quotation", "Data sebenar. Klik kad untuk buka senarai.": "Live data. Click a card to open the list.", "Memuatkan": "Loading",
   "Memuatkan rekod sebenar…": "Loading live records…", "Memuatkan butiran…": "Loading details…", "Memuatkan gambar…": "Loading photos…", "Memuatkan dokumen…": "Loading documents…",
   "Pilih tarikh dari kalendar": "Pick a date from the calendar", "hh/bb/tttt": "dd/mm/yyyy", "← Kembali": "← Back", "Kembali": "Back",
   "Simpan Draf": "Save Draft", "Cetak / Simpan PDF": "Print / Save PDF", "Muat turun PPTX": "Download PPTX", "Ubah maklumat": "Edit details",
@@ -247,7 +247,8 @@ window.SCE_KAMUS_EN = {
     [/^(Comm\. Strategy|SLU|SLU Parlimen) · Tarikh belum tetap · (.+)$/, (t, m, a, b) => a + " · Date not set · " + t(b)],
     [/^PPTX untuk disunting dalam PowerPoint; PDF \(Cetak → Save as PDF\) jika format PowerPoint lari\. Nama fail cadangan: (.+)$/, "PPTX for editing in PowerPoint; PDF (Print → Save as PDF) if the PowerPoint layout shifts. Suggested file name: $1"],
     [/^Klik Cetak, kemudian pilih 'Save as PDF'(?: atau pencetak)?\. Nama fail cadangan: (.+)$/, "Click Print, then choose 'Save as PDF' or a printer. Suggested file name: $1"],
-    [/^Tugasan aktif \((\d+)\)$/, "Active tasks ($1)"], [/^Lihat profil (.+)$/, "View profile $1"], [/^(\S+) · Tarikh akhir (.+)$/, "$1 · Due $2"],
+    [/^Tugasan aktif \((\d+)\)$/, "Active tasks ($1)"], [/^(\d+) daripada (\d+) program aktif$/, "$1 of $2 active programs"], [/^Untuk anda: (\d+)$/, "For you: $1"], [/^Paling lama (\d+) hari$/, "Oldest $1 days"], [/^Semua menunggu semakan: (\d+)$/, "All awaiting review: $1"],
+    [/^Program (\d+) · Signboard (\d+)(?: · Manual (\d+))?$/, (t, m, a, b, c) => "Programs " + a + " · Signboards " + b + (c ? " · Manual " + c : "")], [/^3A (\d+) · 3B (\d+) · daripada (\d+) fail$/, "3A $1 · 3B $2 · of $3 files"], [/^(\d+) daripada (\d+) selesai$/, "$1 of $2 complete"], [/^Lihat profil (.+)$/, "View profile $1"], [/^(\S+) · Tarikh akhir (.+)$/, "$1 · Due $2"],
     [/^Versi (\S+)$/, "Version $1"], [/^SCE CENTRAL DEV · Versi (\S+)$/, "SCE CENTRAL DEV · Version $1"]
   ];
 })();

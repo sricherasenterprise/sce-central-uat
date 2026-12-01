@@ -732,6 +732,95 @@
     }
     return html + "</section>";
   }
+  /* ========== Dashboard Command Centre: komponen asas (peringkat 1, 01/12/2026) ==========
+   * Fungsi paparan sahaja (pulang HTML, semua teks di-escape). Tiada panggilan API, tiada logik perniagaan baharu.
+   * Data datang daripada pemanggil (API sedia ada). Navigasi KPI guna route + state.filters sedia ada. */
+  const CC_NADA = ["aksen", "bad", "warn", "info", "good", "neutral"];
+  const ccNada = (n) => "cc-nada-" + (CC_NADA.includes(n) ? n : "neutral");
+  /** Kepala seksyen: tajuk + subtajuk (teks) + kanan (HTML dibina dengan btn/routeLink). */
+  const ccSeksyen = (id, tajuk, sub, kanan) => '<div class="cc-seksyen-kepala"><div><h2 id="' + esc(id) + '">' + esc(tajuk) + "</h2>" + (sub ? '<p class="small">' + esc(sub) + "</p>" : "") + "</div>" + (kanan ? '<div class="cc-seksyen-kanan">' + kanan + "</div>" : "") + "</div>";
+  /** Kad KPI. k = { label, nilai, sub, nada, route, penapis: { kunci: nilai } }. Boleh klik hanya jika canRoute(route). */
+  function ccKpi(k) {
+    const isi = '<span class="cc-kpi-label">' + esc(k.label) + '</span><span class="cc-kpi-nilai">' + esc(k.nilai == null ? "—" : String(k.nilai)) + "</span>" + (k.sub ? '<span class="cc-kpi-sub">' + esc(k.sub) + "</span>" : "");
+    if (k.route && canRoute(k.route)) {
+      const p = k.penapis || {}, kunci = Object.keys(p);
+      return '<button type="button" class="cc-kpi ' + ccNada(k.nada) + '" data-action="cc-pergi" data-route="' + esc(k.route) + '" data-key="' + esc(kunci.join("|")) + '" data-val="' + esc(kunci.map((x) => p[x]).join("|")) + '" title="Lihat senarai">' + isi + '<span class="cc-kpi-pergi">' + icon("right") + "</span></button>";
+    }
+    return '<div class="cc-kpi ' + ccNada(k.nada) + '">' + isi + "</div>";
+  }
+  const ccKpiGrid = (senarai) => '<div class="cc-kpi-grid">' + senarai.join("") + "</div>";
+  /** Satu amaran. a = { nada, tajuk, butiran, aksi (HTML butang sedia ada) }. */
+  const ccAmaran = (a) => '<li class="cc-amaran ' + ccNada(a.nada) + '"><span class="cc-amaran-titik" aria-hidden="true"></span><div><div class="cc-amaran-tajuk">' + esc(a.tajuk) + "</div>" + (a.butiran ? '<div class="cc-amaran-butiran">' + esc(a.butiran) + "</div>" : "") + "</div>" + (a.aksi ? '<div class="cc-amaran-aksi">' + a.aksi + "</div>" : "") + "</li>";
+  const ccSenaraiAmaran = (senarai, kosong) => (senarai.length ? '<ul class="cc-amaran-senarai">' + senarai.map(ccAmaran).join("") + "</ul>" : ccKosong(kosong));
+  /** Kemajuan berperingkat. langkah = [{ label, siap }] daripada rekod sebenar sahaja (tiada peringkat rekaan). */
+  function ccKemajuan(langkah) {
+    const siap = langkah.filter((x) => x.siap).length;
+    return '<ol class="cc-kemajuan" aria-label="' + siap + " daripada " + langkah.length + ' selesai">' + langkah.map((x) => '<li class="' + (x.siap ? "siap" : "") + '"><span class="cc-kemajuan-titik" aria-hidden="true"></span><span class="cc-kemajuan-label">' + esc(x.label) + "</span></li>").join("") + "</ol>";
+  }
+  /** Bar mendatar: bahagian = [{ nilai, nada }]; jumlah = asas 100%. */
+  function ccBar(bahagian, jumlah, label) {
+    const j = Math.max(1, jumlah || bahagian.reduce((s, b) => s + (b.nilai || 0), 0));
+    return '<div class="cc-bar" role="img" aria-label="' + esc(label || "") + '">' + bahagian.filter((b) => b.nilai > 0).map((b) => '<span class="' + ccNada(b.nada) + '" style="width:' + Math.min(100, (b.nilai / j) * 100).toFixed(1) + '%"></span>').join("") + "</div>";
+  }
+  const ccKosong = (teks) => '<p class="cc-kosong">' + esc(teks || "Tiada rekod.") + "</p>";
+  const ccRangka = (baris) => '<div class="cc-rangka" role="status" aria-label="Memuatkan…">' + "<span></span>".repeat(baris || 3) + "</div>";
+
+  /* ---------- Peringkat 2 (01/12/2026): Quick Actions tambahan + 6 KPI eksekutif ----------
+   * Data: API sedia ada sahaja (tasks.list, ops.programs.list, ops.signboard.list, projects.meta, dashboard.summary).
+   * Kiraan sama dengan senarai destinasi (Projects "Aktif", Tasks "Lewat"/"Semakan Saya", DBKL "Aktif") supaya angka sepadan. */
+  /** pjLoad() sedia ada hanya segar halaman Projects; tunggu di sini tanpa mengubah fungsi itu. */
+  function ccPastikanPj() {
+    if (PJ.meta !== null || PJ.busy) return;
+    pjLoad();
+    let n = 0; const ulang = () => { if (!PJ.busy) { if (currentRoute() === "dashboard") refresh(); return; } if (++n < 60) setTimeout(ulang, 400); };
+    setTimeout(ulang, 400);
+  }
+  /** Butang tambahan (D3–D5 kekal dalam liveDashboard). Setiap satu guna tindakan sedia ada + kebenaran yang server pulangkan. */
+  function ccQuickTambahan() {
+    const q = [];
+    if (PJ.bolehUrus && !PJ.tiada) q.push(btn("+ Projek Baharu", "pj-baru"));
+    if (canRoute("dbkl")) q.push(btn("+ Fail Signboard", "sb-borang"));
+    if (DK.bolehTambah) q.push(btn("+ Tambah Dokumen", "dk-tambah"));
+    if (canRoute("quotation")) q.push('<a class="btn" href="#quotation">Buka Quotation</a>');
+    return q;
+  }
+  function ccKpiEksekutif() {
+    const me = LIVE_USER.emel, sMuat = (e) => (e ? "Gagal dimuatkan" : "Memuatkan…");
+    if (!LD.ringkasan && !LD.err.ringkasan) liveLoad("ringkasan");
+    const t = LD.tasks && LD.tasks.tasks, r = LD.ringkasan, o = LD.order;
+    const buka = (x) => !["COMPLETED", "CANCELLED"].includes(x.status);
+    const sasar = (x) => [x.primary_assignee].concat(String(x.team || "").split(",")).includes(me);
+    const kad = [];
+    // 1. Projek aktif: sama dengan Projects → Aktif (status bukan SELESAI / BATAL, termasuk projek manual & status PM)
+    const pjSedia = LD.program && LD.order && PJ.meta !== null;
+    const pa = pjSedia ? pjSemua().filter((p) => !["SELESAI", "BATAL"].includes(p.status)) : null;
+    const nAsal = (a) => pa.filter((p) => p.asal === a).length;
+    kad.push(ccKpi({ label: "Projek aktif", nilai: pa ? pa.length : null, nada: "aksen", route: "projects", penapis: { "pj.status": "Aktif", "pj.jenis": "Semua", "pj.q": "" },
+      sub: pa ? "Program " + nAsal("program") + " · Signboard " + nAsal("order") + (nAsal("manual") ? " · Manual " + nAsal("manual") : "") : sMuat(LD.err.program || LD.err.order || PJ.err) }));
+    // 2. Tugasan terbuka: sama dengan Tasks → Semua (skop role ditapis server)
+    const tb = t ? t.filter(buka) : null;
+    kad.push(ccKpi({ label: "Tugasan terbuka", nilai: tb ? tb.length : null, nada: "info", route: "tasks", penapis: { "lt.view": "Semua", "lt.q": "" },
+      sub: tb ? "Untuk anda: " + tb.filter(sasar).length : sMuat(LD.err.tasks) }));
+    // 3. Tugasan lewat: ltOverdue sedia ada (tarikh akhir kosong tidak dikira)
+    const lw = t ? t.filter(ltOverdue) : null;
+    const lama = lw && lw.length ? Math.max.apply(null, lw.map((x) => diffDays(TODAY, x.due_date))) : 0;
+    kad.push(ccKpi({ label: "Tugasan lewat", nilai: lw ? lw.length : null, nada: lw ? (lw.length ? "bad" : "good") : "neutral", route: "tasks", penapis: { "lt.view": "Lewat", "lt.q": "" },
+      sub: lw ? (lw.length ? "Paling lama " + lama + " hari" : "Tiada tugasan lewat") : sMuat(LD.err.tasks) }));
+    // 4. Menunggu semakan anda: sama dengan Tasks → Semakan Saya
+    const sm = t ? t.filter((x) => x.reviewer === me && x.status === "PENDING_REVIEW") : null;
+    kad.push(ccKpi({ label: "Semakan anda", nilai: sm ? sm.length : null, nada: sm && sm.length ? "warn" : "neutral", route: "tasks", penapis: { "lt.view": "Semakan Saya", "lt.q": "" },
+      sub: sm ? "Semua menunggu semakan: " + t.filter((x) => x.status === "PENDING_REVIEW").length : sMuat(LD.err.tasks) }));
+    // 5. Event selesai: formula sama dengan Ringkasan Operasi (tolak Batal, Ditangguh, Pertemuan Parlimen)
+    let ev = null, evSub = sMuat(LD.err.ringkasan);
+    if (r) { const k = r.kategori || {}, aktif = r.jumlahProgram - (k.Batal || 0) - (k.Ditangguh || 0) - (k["Pertemuan Parlimen"] || 0); ev = pct(k.Selesai || 0, aktif) + "%"; evSub = (k.Selesai || 0) + " daripada " + aktif + " program aktif"; }
+    kad.push(ccKpi({ label: "Event selesai", nilai: ev, nada: "good", route: "programs", sub: evSub }));
+    // 6. Signboard aktif: sama dengan DBKL → Aktif (fail DEV, status bukan SELESAI)
+    const sa = o ? o.filter((x) => x.status !== "SELESAI") : null;
+    kad.push(ccKpi({ label: "Signboard aktif", nilai: sa ? sa.length : null, nada: "aksen", route: "dbkl", penapis: { "sb.st": "Aktif", "sb.q": "" },
+      sub: sa ? "3A " + sa.filter((x) => x.kaedah === "3A").length + " · 3B " + sa.filter((x) => x.kaedah === "3B").length + " · daripada " + o.length + " fail" : sMuat(LD.err.order) }));
+    return '<section class="dash-cc cc-blok" aria-labelledby="cc-kpi-tajuk">' + ccSeksyen("cc-kpi-tajuk", "Petunjuk Utama", "Data sebenar. Klik kad untuk buka senarai.") + ccKpiGrid(kad) + "</section>";
+  }
+
   /* UAT: dashboard mod LIVE hanya data sebenar (tiada persona atau panel contoh). */
   function liveDashboard() {
     const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date());
@@ -754,9 +843,18 @@
       tugasanPanel = '<section class="panel panel-fokus" style="margin-top:16px">' + panelHead("Tugasan Saya", senarai.length + " perlu perhatian", routeLink("tasks", "Semua"), liveTagDev) +
         (!LD.tasks ? '<p class="muted small" role="status">Memuatkan…</p>' : senarai.length ? '<ul class="live-list">' + senarai.map((x) => '<li><button type="button" class="text-link tnum" data-action="lt-notif" data-id="' + esc(x.task_id) + '">' + esc(x.task_id) + "</button><span>" + esc(x.title) + " · " + ltBadge(x) + '</span><span class="muted small">' + (x.reviewer === me && x.status === "PENDING_REVIEW" ? "Menunggu semakan anda" : "Tarikh akhir " + (x.due_date ? fmtDate(x.due_date) : "—")) + "</span></li>").join("") + "</ul>" : '<p class="muted small">Tiada tugasan yang perlu perhatian. 👍</p>') + "</section>";
     }
+    // Peringkat 2: butang tambahan ikut kebenaran sedia ada (selepas + Tugasan Baharu, sebelum pautan Buka …)
+    let kpiCc = "";
+    if (!viewer) {
+      ccPastikanPj();
+      const panel = pjPanelDashboard(); // dipanggil dahulu supaya data Program / Order / Dokumen mula dimuat
+      quick.splice(quick.length - 1, 0, ...ccQuickTambahan());
+      kpiCc = ccKpiEksekutif();
+      tugasanPanel += panel;
+    }
     quick.push('<a class="btn" href="#operations">Buka Operations</a>');
     return '<section class="banner" aria-labelledby="welcome"><p class="banner-eyebrow">' + dayName + ", " + fmtDate(TODAY) + " · Sri Cheras Enterprise · " + esc(LIVE.roleLabel(u.role)) + (u.jawatan ? " · " + esc(u.jawatan) : "") + '</p><h1 id="welcome">' + greet + ", " + esc(namaPapar(u.nama || u.emel)) + '</h1><p class="lead">' + lead + "</p>" +
-      '<div class="quick"><div class="quick-row">' + quick.join("") + "</div></div></section>" + tugasanPanel + (viewer ? "" : pjPanelDashboard()) + '<div style="margin-top:16px">' + liveOpsSummary() + "</div>";
+      '<div class="quick"><h2>Quick Actions</h2><div class="quick-row">' + quick.join("") + "</div></div></section>" + kpiCc + tugasanPanel + '<div style="margin-top:16px">' + liveOpsSummary() + "</div>";
   }
   const viewDashboard = () => (LIVE_USER ? liveDashboard() : ({ executive: dashExecutive, management: dashManagement, pm: dashPm, staff: dashStaff, viewer: dashViewer }[POLICY.dashboard])());
 
@@ -3181,7 +3279,7 @@
 
   /* ========== Paparan: Staff Directory ========== */
   /* ---------- Direktori Staf: pengguna sebenar (SCE-DEV-AUTH, aktif sahaja), 23/11/2026 ---------- */
-  const ST = { list: null, err: null, busy: false };
+  const ST = { list: null, err: null, busy: false, besar: {} };
   function stLoad() {
     if (ST.busy) return; ST.busy = true;
     LIVE.api("staff.list").then((o) => { ST.list = o.staf || []; ST.err = null; stAvatarSaya(); })
@@ -3220,9 +3318,12 @@
         const g = d.fail; if (!g || !g.size) { toast("Sila pilih gambar."); return; }
         if (!/^image\//.test(g.type)) { toast("Fail mesti gambar."); return; }
         try {
-          const src = laras.img || g;
-          let foto = await fotoSegi(src, 240, 0.82, laras); if (foto.length > 58000) foto = await fotoSegi(src, 200, 0.7, laras);
-          await LIVE.api("profil.foto", { emel: emel, foto: foto }); toast("Gambar profil disimpan.");
+          const src = laras.img || await fotoImej(g);
+          // Kecil (kad & avatar) ≤ 49,000 aksara; besar (paparan profil, ≈480px) ≤ 135,000 aksara (dipecah 3 sel di server)
+          let foto = await fotoSegi(src, 240, 0.85, laras); if (foto.length > 49000) foto = await fotoSegi(src, 200, 0.7, laras);
+          let besar = "";
+          for (const [sz, q] of [[480, 0.88], [420, 0.8], [360, 0.72]]) { besar = await fotoSegi(src, sz, q, laras); if (besar.length <= 135000) break; besar = ""; }
+          await LIVE.api("profil.foto", { emel: emel, foto: foto, foto_besar: besar }); delete ST.besar[emel]; toast("Gambar profil disimpan.");
         } catch (e) { toast(e.message); }
         ST.list = null; stLoad();
       } });
@@ -3279,6 +3380,11 @@
       '<p><span class="badge">' + esc(LIVE.roleLabel(u.role)) + "</span></p>" +
       '<p class="small"><a href="mailto:' + esc(u.emel) + '">' + esc(u.emel) + "</a></p></div>",
       actions: sendiri || LIVE_USER.role === "SUPER_ADMIN" ? btn(u.foto ? "Tukar gambar" : "+ Gambar", "st-foto", "", ' data-emel="' + esc(u.emel) + '"') : "" });
+    if (!u.foto) return;
+    // Gambar besar (lebih tajam) dimuat selepas modal dibuka; jika tiada (gambar lama), kekal gambar kecil
+    const tukar = (src) => { const img = modal.querySelector(".profil-foto-img"); if (src && img && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src)) img.src = src; };
+    if (ST.besar[emel] !== undefined) { tukar(ST.besar[emel]); return; }
+    LIVE.api("profil.foto.besar", { emel: emel }).then((o) => { ST.besar[emel] = (o && o.foto) || ""; tukar(ST.besar[emel]); }).catch(() => { /* kekal gambar kecil */ });
   }
   function viewStaffLive() {
     const head = pageHead("Direktori Staf", "Kakitangan Sri Cheras Enterprise yang mempunyai akaun SCE CENTRAL.", liveTagDev);
@@ -3618,6 +3724,13 @@
     "st-foto"(el) { stFotoTukar(el.dataset.emel); },
     "st-foto-buang"(el) { stFotoBuang(el.dataset.emel); },
     "st-profil"(el) { stProfil(el.dataset.emel); },
+    // KPI Dashboard: set penapis sedia ada modul sasaran, kemudian navigasi (route tetap disemak oleh canRoute + server)
+    "cc-pergi"(el) {
+      const r = el.dataset.route; if (!r || !canRoute(r)) return;
+      const k = (el.dataset.key || "").split("|"), v = (el.dataset.val || "").split("|");
+      k.forEach((x, i) => { if (x) state.filters[x] = v[i] || ""; });
+      location.hash = "#" + r;
+    },
     "akh-borang"(el) { akhBorang({ tetuan: el.dataset.tetuan || "", jprb: el.dataset.jprb || "", tarikh: el.dataset.tarikh || "" }); },
     "rj-reload"() { rjReload(); },
     "rj-jana"() { rjJanaBorang(null); },
