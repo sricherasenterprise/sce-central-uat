@@ -28,6 +28,7 @@ window.SCE_KAMUS_EN = {
   "Gambar, Laman Web atau Akhbar": "Photos, website or newspaper", "Signboard Kaedah 3A / 3B": "Method 3A / 3B Signboards", "Fail Signboard DEV": "DEV Signboard Files", "Kelengkapan fail aktif": "Active file completeness",
   "Bilangan fail yang sudah ada bahan": "Number of files with materials uploaded", "Program mengikut kategori": "Programs by category",
   "Pasukan & Beban Kerja": "Team & Workload", "Perlu diterima": "To accept", "Selesai 30 hari": "Done (30 days)", "Tiada ahli pasukan untuk dipapar.": "No team members to show.",
+  "Ringkasan operasi syarikat di bawah.": "Company operations summary below.", "Paparan ringkasan sahaja untuk role anda. Butiran rekod tidak dipaparkan.": "Summary view only for your role. Record details are not shown.",
   "Aktiviti Terkini": "Recent Activity", "Tugasan dikemas kini": "Task updated", "Dokumen ditambah": "Document added", "Dokumen dikemas kini": "Document updated", "Tiada aktiviti untuk dipapar.": "No activity to show.",
   "15 terkini daripada tugasan anda": "Latest 15 from your tasks", "15 terkini daripada tugasan dan dokumen yang anda boleh lihat": "Latest 15 from tasks and documents you can see", "Tugasan": "Tasks", "Dokumen": "Documents", "Memuatkan": "Loading",
   "Memuatkan rekod sebenar…": "Loading live records…", "Memuatkan butiran…": "Loading details…", "Memuatkan gambar…": "Loading photos…", "Memuatkan dokumen…": "Loading documents…",

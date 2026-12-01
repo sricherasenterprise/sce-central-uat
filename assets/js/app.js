@@ -897,7 +897,7 @@
       const m = x.updated_at || x.created_at, baru = !x.updated_at || Math.abs(Date.parse(x.updated_at) - Date.parse(x.created_at)) < 120000;
       if (m) item.push({ masa: m, jenis: "dokumen", nada: "aksen",
         tajuk: '<button type="button" class="text-link" data-action="dk-lihat" data-id="' + esc(x.doc_id) + '">' + esc(x.tajuk) + "</button>",
-        butiran: '<span class="cc-akt-label">' + (baru ? "Dokumen ditambah" : "Dokumen dikemas kini") + "</span> · " + esc(x.kategori || "") + (x.oleh ? " · " + esc(namaPapar(x.oleh)) : "") });
+        butiran: '<span class="cc-akt-label">' + (baru ? "Dokumen ditambah" : "Dokumen dikemas kini") + "</span> · <span>" + esc(x.kategori || "") + "</span>" + (x.oleh ? " · <span>" + esc(namaPapar(x.oleh)) + "</span>" : "") });
     });
     item.sort((a, b) => (Date.parse(b.masa) || 0) - (Date.parse(a.masa) || 0));
     const sedia = d && (staf || DK.list || DK.err);
