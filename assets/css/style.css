@@ -1111,3 +1111,9 @@ button.cc-kpi:hover .cc-kpi-pergi { color: var(--cc-aksen-teks); opacity: 1; }
   .cc-amaran { grid-template-columns: 10px minmax(0, 1fr); } .cc-amaran-aksi { grid-column: 2; justify-content: flex-start; }
   .cc-kad { padding: var(--s3) var(--s4); }
 }
+
+/* Quotation: akaun bank yang dicetak (02/12/2026) */
+.qt-bank { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
+.qt-bank-isi { display: grid; gap: 2px; min-width: 0; }
+.qt-bank-isi b { overflow-wrap: anywhere; }
+.qt-bank-butang { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }

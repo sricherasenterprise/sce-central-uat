@@ -2913,7 +2913,7 @@
           '<p class="small" data-jumlah="amaran" style="color:var(--bad)"' + (t.sah ? " hidden" : "") + ">Ada amaun tidak sah (guna format 1234.50).</p></div>" +
         '<div class="row-actions" style="margin-top:16px">' + btn("← Kembali", "gj-tutup") + (kunci ? "" : btn("Simpan Draf", "gj-simpan", "primary")) +
           (e.slip_id ? btn("Pratonton & Cetak", "gj-cetak") : "") + (e.slip_id && !kunci ? btn("Muktamadkan", "gj-muktamad") : "") +
-          (e.slip_id && kunci && ["SUPER_ADMIN", "MANAGEMENT"].includes(LIVE_USER.role) ? btn("Buka Semula", "gj-bukasemula") : "") +
+          (e.slip_id && kunci ? btn("Buka Semula", "gj-bukasemula") : "") /* 02/12/2026 (S1): semua pengguna Slip Gaji; server semak + audit */ +
           (e.slip_id && gjBolehBuang(e) ? '<span class="row-actions-ruang"></span>' + gjButangBuang(e.slip_id, true) : "") + "</div>" +
       "</section>";
   }
@@ -3184,10 +3184,35 @@
       (q.status !== "MUKTAMAD" ? '<p class="slip-draf">DRAF: belum dimuktamadkan (tiada tandatangan)</p>' : "") + "</div>";
   }
 
+  /* Akaun bank yang dicetak (02/12/2026): pilihan per quotation; lalai ikut templat (QT.cfg.syarikat.bankLalai). */
+  function qtBankLalai(jenis) {
+    const s = (QT.cfg && QT.cfg.syarikat) || {}, l = s.akaunBank || [], kod = (s.bankLalai || {})[jenis];
+    const a = l.find((x) => x.kod === kod) || l[0];
+    return a ? { bank: a.bank, namaAkaun: a.namaAkaun } : null;
+  }
+  /** Bank yang akan dicetak: pilihan quotation, atau akaun lalai syarikat (quotation lama). */
+  const qtBankBerkesan = (q, c) => (q.bank && q.bank.bank ? { bank: q.bank.bank, namaAkaun: q.bank.namaAkaun || c.namaAkaun } : { bank: c.bank, namaAkaun: c.namaAkaun });
+  function qtBankSunting() {
+    qtBaca();
+    const e = QT.edit; if (!e) return;
+    const b = qtBankBerkesan(e, QT.cfg.syarikat);
+    openForm({ live: true, liveNota: "Akaun bank disimpan dalam quotation ini bila anda tekan Simpan Draf.", title: "Sunting Akaun Bank", submit: "Guna akaun ini", fields: [
+      { name: "bank", label: "Bank dan no. akaun (contoh OCBC – 1234567890)", required: true, full: true, maxlength: 100, value: b.bank },
+      { name: "namaAkaun", label: "Nama akaun", full: true, maxlength: 100, value: b.namaAkaun }
+    ], onSubmit: (v) => { QT.edit.bank = { bank: v.bank.trim(), namaAkaun: (v.namaAkaun || "").trim() }; QT.edit._ubah = true; toast("Akaun bank dikemas kini. Tekan Simpan Draf."); refresh(); } });
+  }
+  /** Bahagian editor: akaun bank yang dicetak + pilihan akaun tersimpan + butang Sunting. */
+  function qtEditorBank(e, kunci) {
+    const s = QT.cfg.syarikat, b = qtBankBerkesan(e, s), akaun = s.akaunBank || [], kod = (s.bankLalai || {})[e.jenis];
+    const pilih = !kunci && akaun.length > 1 ? '<select class="inline-select qt-bank-pilih" aria-label="Pilih akaun bank"><option value="">Tukar akaun…</option>' + akaun.map((a, i) => '<option value="' + i + '">' + esc(a.kod + " · " + a.bank) + "</option>").join("") + "</select>" : "";
+    const tiada = !kunci && kod && !akaun.some((a) => a.kod === kod) ? '<p class="small muted">Akaun ' + esc(kod) + " untuk templat ini belum disediakan dalam sistem. Tekan Sunting untuk isi butiran bank.</p>" : "";
+    return '<h3 class="sub-head" style="margin-top:16px">Akaun Bank (dicetak dalam quotation)</h3><div class="qt-bank"><div class="qt-bank-isi"><b>' + esc(b.bank) + '</b><span class="small muted">' + esc(b.namaAkaun || "") + "</span></div>" +
+      (kunci ? "" : '<div class="qt-bank-butang">' + pilih + btn("Sunting", "qt-bank", "small") + "</div>") + "</div>" + tiada;
+  }
   function qtKosong(tpl) {
     const t = JSON.parse(JSON.stringify(tpl));
     t.bahagian.forEach((b) => b.item.forEach((i) => { i.kuantiti = String(i.kuantiti); i.harga = String(i.harga); }));
-    return Object.assign(t, { quo_id: "", version: "", status: "DRAF", tarikh: TODAY, no_quo: QT.cfg.cadanganNo, no_ruj: tpl.jenis === "SLU_PARLIMEN" || tpl.jenis === "SLU_PEMBANTAH" ? "SCE/SLU/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : tpl.jenis === "KAEDAH_3A" || tpl.jenis === "KAEDAH_3B" ? "SCE/" + (tpl.jenis === "KAEDAH_3A" ? "R3A" : "R3B") + "/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : "SCE/CS/" + TODAY.slice(5, 7) + "/", pelanggan: { nama: "", alamat: "", hantarKepada: "" }, untuk: "", rujukanDbkl: "" });
+    return Object.assign(t, { quo_id: "", version: "", status: "DRAF", tarikh: TODAY, no_quo: QT.cfg.cadanganNo, no_ruj: tpl.jenis === "SLU_PARLIMEN" || tpl.jenis === "SLU_PEMBANTAH" ? "SCE/SLU/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : tpl.jenis === "KAEDAH_3A" || tpl.jenis === "KAEDAH_3B" ? "SCE/" + (tpl.jenis === "KAEDAH_3A" ? "R3A" : "R3B") + "/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : "SCE/CS/" + TODAY.slice(5, 7) + "/", pelanggan: { nama: "", alamat: "", hantarKepada: "" }, untuk: "", rujukanDbkl: "", bank: qtBankLalai(tpl.jenis) });
   }
   async function qtBuka(id, salin) {
     try {
@@ -3269,6 +3294,7 @@
         '<h3 class="sub-head" style="margin-top:16px">Item</h3>' + bahagian + (kunci ? "" : '<div style="margin-top:8px"><select class="inline-select qt-pilih" data-qt-bahagian aria-label="Tambah bahagian"><option value="">+ Tambah bahagian…</option>' + qtBahagianTiada(e).map((b) => '<option value="t' + b.i + '">' + esc(b.tajuk) + "</option>").join("") + '<option value="kosong">Bahagian kosong (tulis sendiri)</option></select></div>') +
         (qtTanpaUntung(e) ? "" : '<h3 class="sub-head" style="margin-top:16px">Kos Pentadbiran (Untung)</h3><div class="form-grid">' + inp("untungPeratus", "Peratus daripada jumlah kasar (%)", e.untungPeratus, ' inputmode="decimal"') + ta("untungKeterangan", "Keterangan", e.untungKeterangan, 4) + "</div>") +
         '<h3 class="sub-head" style="margin-top:16px">Pelarasan</h3><div class="form-grid">' + inp("potongan", "Potongan harga (RM)", e.potongan, ' inputmode="decimal"') + inp("cukai", "Cukai (RM)", e.cukai, ' inputmode="decimal"') + inp("lainLain", "Lain-lain perkara (RM)", e.lainLain, ' inputmode="decimal"') + "</div>" +
+        qtEditorBank(e, kunci) +
         (qtKaedah(e) ? qtEditorKaedah(e, kunci, dis, ta) + '<div hidden>' : "") + '<h3 class="sub-head" style="margin-top:16px">Terma dan Syarat</h3><div class="form-grid">' + inp("terma.bayaranPeratus", "Bayaran (%)", t.bayaranPeratus) + inp("terma.tempohHari", "Tempoh kerja (hari bekerja)", t.tempohHari) + tq("terma.tarikhAcara", "Tarikh acara", t.tarikhAcara) + inp("terma.masa", "Masa", t.masa) + ta("terma.tempat", "Tempat acara", t.tempat, 2) + ta("terma.lain", "Terma lain (pilihan)", t.lain, 2) + "</div>" + (qtKaedah(e) ? "</div>" : "") +
         '<div class="qt-resit" aria-label="Ringkasan jumlah">' +
           qtR("", "Jumlah kasar (semua item)", "kasar", k.kasar) +
@@ -3286,7 +3312,7 @@
   }
   async function qtSimpan() {
     qtBaca(); const e = QT.edit;
-    const data = { jenis: e.jenis, tarikh: e.tarikh, no_quo: e.no_quo, no_ruj: e.no_ruj, pelanggan: e.pelanggan, pengenalan: e.pengenalan, untuk: e.untuk, rujukanDbkl: e.rujukanDbkl, bahagian: e.bahagian, untungPeratus: e.untungPeratus, untungKeterangan: e.untungKeterangan, garisMasa: e.garisMasa || [], acara: e.acara || [], kerja: e.kerja || "", syarat: e.syarat || "", nota: e.nota || "", potongan: e.potongan, cukai: e.cukai, lainLain: e.lainLain, terma: e.terma };
+    const data = { jenis: e.jenis, tarikh: e.tarikh, no_quo: e.no_quo, no_ruj: e.no_ruj, pelanggan: e.pelanggan, pengenalan: e.pengenalan, untuk: e.untuk, rujukanDbkl: e.rujukanDbkl, bahagian: e.bahagian, untungPeratus: e.untungPeratus, untungKeterangan: e.untungKeterangan, garisMasa: e.garisMasa || [], acara: e.acara || [], kerja: e.kerja || "", syarat: e.syarat || "", nota: e.nota || "", potongan: e.potongan, cukai: e.cukai, lainLain: e.lainLain, terma: e.terma, bank: e.bank || null };
     try { const o = await LIVE.api("quo.save", { quo_id: e.quo_id, version: e.version, data: data }); toast("Quotation disimpan."); QT.list = null; await qtBuka(o.quo_id); qtLoad(); }
     catch (x) { toast(x.message); }
   }
@@ -3307,7 +3333,7 @@
     let o;
     if (!QT.edit.quo_id || QT.edit.status !== "MUKTAMAD" && QT.edit._ubah) o = qtDrafUntukCetak();
     else { try { o = await LIVE.api("quo.get", { quo_id: QT.edit.quo_id, cetak: true }); } catch (x) { toast(x.message); return; } }
-    const q = o.quo, c = o.syarikat, j = q.jumlah, t = q.terma || {};
+    const q = o.quo, c = Object.assign({}, o.syarikat, qtBankBerkesan(o.quo, o.syarikat)), j = q.jumlah, t = q.terma || {};
     const ttSah = o.tandatangan && /^image\/(png|jpeg)$/.test(o.tandatangan.mime) && /^[A-Za-z0-9+/=]+$/.test(o.tandatangan.data);
     const ttImg = q.status === "MUKTAMAD" && ttSah ? '<img class="quo-tt" src="data:' + o.tandatangan.mime + ";base64," + o.tandatangan.data + '" alt="Tandatangan dan cop">' : '<div class="quo-tt-kosong"></div>';
     const hariMs = (d) => (d ? DAYS[new Date(d + "T00:00:00Z").getUTCDay()].toUpperCase() : "");
@@ -3355,7 +3381,12 @@
       } });
     const inp = modal.querySelector('input[type="file"]'); if (inp) inp.setAttribute("accept", "image/png,image/jpeg");
   }
-  document.addEventListener("input", (ev) => { if (QT.edit && ev.target.closest("#quo-editor") && !ev.target.matches(".qt-pilih")) qtKemasJumlah(); });
+  document.addEventListener("input", (ev) => { if (QT.edit && ev.target.closest("#quo-editor") && !ev.target.matches(".qt-pilih, .qt-bank-pilih")) qtKemasJumlah(); });
+  document.addEventListener("change", (ev) => {
+    if (!QT.edit || !ev.target.matches(".qt-bank-pilih") || ev.target.value === "") return;
+    const a = (QT.cfg.syarikat.akaunBank || [])[+ev.target.value]; if (!a) return;
+    qtBaca(); QT.edit.bank = { bank: a.bank, namaAkaun: a.namaAkaun }; QT.edit._ubah = true; toast("Akaun " + a.kod + " dipilih. Tekan Simpan Draf."); refresh();
+  });
   document.addEventListener("change", (ev) => {
     if (!QT.edit || !ev.target.matches(".qt-pilih") || !ev.target.value) return;
     const v = ev.target.value, salin = (o) => JSON.parse(JSON.stringify(o));
@@ -3931,6 +3962,7 @@
     "rj-paut"(el) { rjPaut(el.dataset.id); },
     "pj-ruj"(el) { rjJanaBorang(el.dataset.ref); },
     "qt-ruj"() { qtRujukan(); },
+    "qt-bank"() { qtBankSunting(); },
     "dk-reload"() { dkReload(); },
     "dk-tambah"() { dkBorang(null); },
     "dk-lihat"(el) { dkLihat(el.dataset.id); },
@@ -3989,7 +4021,7 @@
       }
       window.print(); document.title = t;
     },
-    "gj-muktamad"() { openForm({ live: true, title: "Muktamadkan " + GJ.edit.slip_id, submit: "Muktamadkan", intro: note("Slip akan dikunci. Hanya SUPER ADMIN atau MANAGEMENT boleh membukanya semula."), fields: [{ name: "ok", label: "Saya telah menyemak semua amaun", type: "confirm", required: true }], onSubmit: () => gjStatus("MUKTAMAD") }); },
+    "gj-muktamad"() { openForm({ live: true, title: "Muktamadkan " + GJ.edit.slip_id, submit: "Muktamadkan", intro: note("Slip akan dikunci. Untuk mengubahnya semula, tekan Buka Semula dan nyatakan sebab (direkod dalam audit)."), fields: [{ name: "ok", label: "Saya telah menyemak semua amaun", type: "confirm", required: true }], onSubmit: () => gjStatus("MUKTAMAD") }); },
     "gj-bukasemula"() { openForm({ live: true, title: "Buka Semula " + GJ.edit.slip_id, submit: "Buka Semula", fields: [{ name: "sebab", label: "Sebab", type: "textarea", required: true, full: true, maxlength: 300 }], onSubmit: (d) => gjStatus("DRAF", d.sebab) }); },
     "lt-pw"() { closePops(); liveChangePassword(); },
     "lt-reset"(el) { liveResetPassword(el.dataset.emel, el.dataset.nama); },
