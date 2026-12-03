@@ -866,7 +866,7 @@
         (a3.length ? baris("Akhbar", a3.filter((o) => l(o).akhbar > 0).length, a3.length) : "") + "</ul></div>";
     }
     const ordList = r.orderTertunggak ? (r.orderTertunggak.length ? '<ul class="live-list">' + r.orderTertunggak.map((o) => '<li><span class="tnum">' + esc(o.id) + "</span><span>" + esc(o.tetuan) + " · Kaedah " + esc(o.kaedah) + "</span></li>").join("") + "</ul>" : '<p class="muted small">Tiada fail signboard aktif.</p>') : "";
-    const kad2 = '<div class="cc-kad">' + ccKadKepala("Signboard Kaedah 3A / 3B", "Fail Signboard DEV", routeLink("dbkl", "Buka")) + '<div class="cc-mini-grid cc-mini-' + s2.length + '">' + s2.join("") + "</div>" + lengkap +
+    const kad2 = '<div class="cc-kad">' + ccKadKepala("Signboard Kaedah 3A / 3B", "Fail signboard dalam SCE CENTRAL", routeLink("dbkl", "Buka")) + '<div class="cc-mini-grid cc-mini-' + s2.length + '">' + s2.join("") + "</div>" + lengkap +
       (r.orderTertunggak ? '<div class="cc-ops-blok">' + ccKadKepala("Signboard Aktif", r.orderTertunggak.length + " fail", liveTagDev) + ordList + "</div>" : "") + "</div>";
     return buka(kepala(liveTag) + '<div class="cc-grid-ops">' + kad1 + kad2 + "</div>" + (r.akanDatang ? "" : note("Paparan ringkasan sahaja untuk role anda. Butiran rekod tidak dipaparkan.")));
   }
@@ -1130,7 +1130,7 @@
       (!q || [t.task_id, t.title, t.nama.primary, t.category].join(" ").toLowerCase().includes(q)))
       .sort((a, b) => (a.due_date || "9").localeCompare(b.due_date || "9"));
     const kira = (fn) => all.filter(fn).length;
-    return pageHead("Tasks", "Tugasan sebenar DEV, disimpan dalam SCE-DEV-TASKS. Tiada kelulusan sendiri; 100% tidak bermaksud selesai.", (d.bolehCipta ? btn("+ Tugasan Baharu", "lt-new", "primary") : "") + " " + liveTagDev) +
+    return pageHead("Tasks", "Tugasan staf dan kemajuan kerja. Tiada kelulusan sendiri; 100% tidak bermaksud selesai.", (d.bolehCipta ? btn("+ Tugasan Baharu", "lt-new", "primary") : "") + " " + liveTagDev) +
       '<section class="panel"><dl class="stats">' +
         '<div class="stat"><dt>Terbuka</dt><dd>' + kira((t) => !["COMPLETED", "CANCELLED"].includes(t.status)) + "</dd></div>" +
         '<div class="stat"><dt>Menunggu jawapan</dt><dd>' + kira((t) => t.acceptance === "PENDING") + "</dd></div>" +
@@ -1502,7 +1502,7 @@
   }
   function sbBorang(id, selepas) {
     const o = id ? (LD.order || []).find((x) => x.id === id) : null;
-    openForm({ live: true, liveNota: "Disimpan dalam SCE-DEV-TASKS (tab SIGNBOARD). Sheet produksi tidak diubah.", title: o ? "Sunting " + o.id : "Fail Signboard Baharu", submit: o ? "Simpan" : "Cipta fail", fields: [
+    openForm({ live: true, liveNota: "Disimpan dalam SCE CENTRAL. Rekod syarikat (Sheet) tidak diubah.", title: o ? "Sunting " + o.id : "Fail Signboard Baharu", submit: o ? "Simpan" : "Cipta fail", fields: [
       { name: "tetuan", label: "Tetuan", required: true, full: true, maxlength: 150, value: o ? o.tetuan : "" },
       { name: "kaedah", label: "Kaedah", type: "select", required: true, options: [["3A", "Kaedah 3A (signboard + akhbar)"], ["3B", "Kaedah 3B (signboard sahaja)"]], value: o ? o.kaedah : "3A" },
       { name: "jprb", label: "No. Rujukan JPRB (contoh 5327/2026)", maxlength: 60, value: o ? o.rujukanJprb : "" },
@@ -1977,7 +1977,7 @@
         const tanda = '<span class="pj-tanda">' + (v === "siap" ? "✓" : "") + "</span>";
         return '<li class="' + (v === "siap" ? "siap" : "belum") + '">' + (boleh ? '<button type="button" class="pj-tahap-btn" data-action="pj-tahap" data-ref="' + esc(p.ref) + '" data-t="' + t + '" data-siap="' + seterusnya + '" aria-pressed="' + (v === "siap") + '" title="' + (v === "siap" ? "Klik untuk nyahtanda" : "Klik untuk tanda selesai") + '">' + tanda + n + "</button>" : tanda + n) +
           (asal ? ' <span class="small muted">' + esc(asal) + "</span>" : "") + "</li>";
-      }).join("") + "</ol>" + (boleh ? '<p class="small muted">Klik untuk tanda / nyahtanda. Disimpan dalam SCE CENTRAL sahaja. Sheet produksi tidak berubah, jadi kemas kini dashboard legacy juga sehingga migrasi penuh.</p>' : "") +
+      }).join("") + "</ol>" + (boleh ? '<p class="small muted">Klik untuk tanda / nyahtanda. Disimpan dalam SCE CENTRAL sahaja. Rekod syarikat (Sheet) tidak berubah, jadi kemas kini juga dalam dashboard lama sehingga pindahan penuh.</p>' : "") +
       (s.linkReport && /^https?:\/\//i.test(s.linkReport) ? '<p class="small"><a href="' + esc(s.linkReport) + '" target="_blank" rel="noopener noreferrer">Buka laporan ↗</a></p>' : "");
     }
     const tugasan = '<p class="sub-head pj-sub" style="margin-top:16px"><span>Tugasan (' + p.tugasan.length + ")</span>" + (bolehTugas ? btn("+ Tugasan", "pj-tugasan", "small", ' data-ref="' + esc(p.ref) + '"') : "") + "</p>" +
@@ -2194,7 +2194,7 @@
   /** Borang jana nombor dari halaman daftar (pilih projek atau isi tetuan / perkara). */
   function rjJanaBorang(refProjek) {
     const pj = refProjek ? pjCari(refProjek) : null;
-    openForm({ live: true, liveNota: "Rekod sebenar DEV: daftar dalam SCE-DEV-TASKS (tab RUJUKAN). Nombor muktamad diberi oleh server.", title: "+ Jana No. Rujukan SCE", submit: "Jana Nombor", fields: [
+    openForm({ live: true, liveNota: "Disimpan dalam daftar No. Rujukan SCE CENTRAL. Nombor muktamad diberi oleh sistem.", title: "+ Jana No. Rujukan SCE", submit: "Jana Nombor", fields: [
       { name: "siri", label: "Siri", type: "select", full: true, options: [["CS", "Comm. Strategy (BIL./CS)"], ["LU", "SLU (BIL./LU)"], ["SURAT", "Surat (L-0000)"], ["R3A", "Kaedah 3A (SCE/R3A)"], ["R3B", "Kaedah 3B (SCE/R3B)"], ["SLU", "Quotation SLU (SCE/SLU)"]], value: pj ? (pj.jenis === "COMSTRA" ? "CS" : /SLU/.test(pj.jenis) ? "LU" : /SIGNBOARD 3B/.test(pj.jenis) ? "R3B" : /SIGNBOARD 3A/.test(pj.jenis) ? "R3A" : "CS") : "CS" },
       { name: "kod_tengah", label: "Kod tengah surat (contoh AIA/ET)", maxlength: 20 },
       { name: "kod", label: "Kod pelanggan Kaedah 3B (contoh TTII)", maxlength: 10 },
@@ -2233,7 +2233,7 @@
   function rjPaut(id) {
     const r = (RJ.list || []).find((x) => x.ruj_id === id); if (!r) return;
     const kini = r.project_id ? pjCari(r.project_id) : null;
-    openForm({ live: true, liveNota: "Rekod sebenar DEV: daftar dalam SCE-DEV-TASKS (tab RUJUKAN).", title: "Pautkan " + r.no_rujukan + " ke projek", submit: "Simpan", fields: [
+    openForm({ live: true, liveNota: "Disimpan dalam daftar No. Rujukan SCE CENTRAL.", title: "Pautkan " + r.no_rujukan + " ke projek", submit: "Simpan", fields: [
       { name: "projek", label: "Projek", full: true, maxlength: 250, value: kini ? pjLabel(kini) : "", help: "Tekan Tukar kemudian Simpan tanpa memilih untuk membuang pautan." }
     ], onSubmit: async (v) => {
       const teks = String(v.projek || "").trim(), ref = teks ? pjRefDariTeks(teks) : "";
@@ -2755,7 +2755,7 @@
     gjBacaBorang();
     const e = GJ.edit; if (!e || !e.slip_id) return;
     const label = (e.item[k] || []).map((x) => String(x.label || "").trim()).filter(Boolean);
-    openForm({ live: true, liveNota: "Rekod sebenar DEV: resit dalam folder Drive app SCE-DEV-RESIT-GAJI, senarai dalam SCE-DEV-PAYROLL. Direkod dalam audit.", title: "+ " + GJ_RESIT_LABEL[k][1] + " · " + e.slip_id, submit: "Muat Naik",
+    openForm({ live: true, liveNota: "Resit disimpan dalam folder Drive SCE CENTRAL. Direkod dalam audit.", title: "+ " + GJ_RESIT_LABEL[k][1] + " · " + e.slip_id, submit: "Muat Naik",
       intro: note("Gambar (dimampatkan automatik) atau PDF maks 2 MB. Boleh pilih beberapa fail."), fields: [
         { name: "fail", label: "Fail resit / bukti", type: "file", required: true, full: true },
         { name: "item_label", label: "Untuk baris", type: "select", full: true, options: [["", "Umum (tiada baris khusus)"]].concat(label.map((x) => [x, x])) },
@@ -2807,7 +2807,7 @@
   function gjResitBuang(id) {
     const x = GJ.resit && GJ.resit.list.find((r) => r.resit_id === id); if (!x) return;
     gjBacaBorang();
-    openForm({ live: true, liveNota: "Rekod sebenar DEV: resit dalam SCE-DEV-PAYROLL. Tindakan ini direkod dalam audit.", title: "Buang resit?", submit: "Ya, buang resit",
+    openForm({ live: true, liveNota: "Disimpan dalam SCE CENTRAL. Tindakan ini direkod dalam audit.", title: "Buang resit?", submit: "Ya, buang resit",
       intro: '<div class="buang-amaran"><span class="buang-ikon" aria-hidden="true">' + icon("trash") + "</span><div><strong>" + esc(x.item_label || "Umum") + '</strong><p class="small">' + esc(x.nama) + "</p></div></div>",
       fields: [{ name: "sah", label: "Saya pasti mahu membuang resit ini", type: "confirm", required: true }],
       onSubmit: async () => {
@@ -2934,7 +2934,7 @@
     const ringkas = (GJ.slip || []).find((r) => r.slip_id === id) || {};
     const muktamad = x.status === "MUKTAMAD";
     const nama = ringkas.nama || (x.pekerja && x.pekerja.nama) || x.pekerja_id || "";
-    openForm({ live: true, liveNota: "Rekod sebenar DEV: Slip Gaji dalam SCE-DEV-PAYROLL. Tindakan ini direkod dalam audit.", title: "Buang slip " + id + "?", submit: "Ya, buang slip",
+    openForm({ live: true, liveNota: "Slip Gaji disimpan dalam SCE CENTRAL. Tindakan ini direkod dalam audit.", title: "Buang slip " + id + "?", submit: "Ya, buang slip",
       intro: '<div class="buang-amaran"><span class="buang-ikon" aria-hidden="true">' + icon("trash") + "</span><div><strong>" + esc(nama) + " · " + esc(gjBulanLabel(x.bulan)) + "</strong>" +
         '<p class="small">Gaji bersih RM ' + gjRM(ringkas.gaji_bersih_sen != null ? ringkas.gaji_bersih_sen : x.gaji_bersih_sen) + " · " + (muktamad ? "Muktamad" : "Draf") + "</p>" +
         '<p class="small">Slip ini akan dibuang dari senarai Slip Gaji. Rekod asal disimpan dalam audit dan boleh dipulihkan oleh SUPER ADMIN jika perlu.</p></div></div>',
@@ -3046,7 +3046,7 @@
   const qtTanpaUntung = (e) => qtKaedah(e) && !QT_GAYA[e.jenis].untung;
   const QT_ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
   function qtPilihTemplat() {
-    openForm({ live: true, liveNota: "Quotation disimpan dalam SCE-DEV-QUOTATION bila anda tekan Simpan Draf.", title: "Quotation Baharu", submit: "Mula", fields: [
+    openForm({ live: true, liveNota: "Quotation disimpan dalam SCE CENTRAL bila anda tekan Simpan Draf.", title: "Quotation Baharu", submit: "Mula", fields: [
       { name: "jenis", label: "Templat", type: "select", full: true, options: Object.keys(QT_JENIS).filter((k) => QT.cfg.templat[k]).map((k) => [k, QT_JENIS[k]]) }
     ], onSubmit: (v) => { QT.edit = qtKosong(QT.cfg.templat[v.jenis] || QT.cfg.templat.COMSTRA); refresh(); } });
   }
@@ -3450,12 +3450,12 @@
     LIVE.api("users.list").then((o) => { LD.users = o; LD.errUsers = null; }).catch((e) => { LD.errUsers = e.message; }).finally(() => { LD.busyUsers = false; if (currentRoute() === "access") refresh(); });
   }
   function viewAccessLive() {
-    const head = pageHead("Pengguna & Akses", "Akaun DEV daripada SCE-DEV-AUTH. Pendaftaran akaun baharu masih melalui Sheet oleh SUPER ADMIN.", liveTagDev);
+    const head = pageHead("Pengguna & Akses", "Senarai pengguna SCE CENTRAL. Pendaftaran akaun baharu masih dibuat oleh SUPER ADMIN.", liveTagDev);
     if (LIVE_USER.role !== "SUPER_ADMIN") return head + note("Hanya SUPER ADMIN boleh mengurus pengguna dan reset password.");
     if (LD.errUsers) return head + '<section class="panel"><div class="empty"><p>' + esc(LD.errUsers) + "</p></div></section>";
     if (!LD.users) { liveLoadUsers(); return head + '<section class="panel"><div class="empty" role="status"><p>Memuatkan pengguna…</p></div></section>'; }
     const d = LD.users;
-    return head + (d.sedia ? "" : note("Reset password belum disediakan (SCE-DEV-CREDENTIALS belum dicipta).")) +
+    return head + (d.sedia ? "" : note("Reset password belum disediakan.")) +
       '<section class="panel">' + panelHead("Pengguna", d.pengguna.length + " akaun", "", liveTagDev) + table([
         { h: "Nama", r: (u) => esc(u.nama) }, { h: "Emel", r: (u) => esc(u.emel) }, { h: "Role", r: (u) => esc(LIVE.roleLabel(u.role)) }, { h: "Jawatan", r: (u) => esc(u.jawatan || "—") },
         { h: "Status", r: (u) => badge(u.status === "AKTIF" ? "Aktif" : "Tidak Aktif") },
@@ -3538,7 +3538,7 @@
   }
   function stFotoTukar(emel) {
     const u = (ST.list || []).find((x) => x.emel === emel); if (!u) return;
-    openForm({ live: true, liveNota: "Gambar disimpan dalam SCE-DEV-TASKS (tab PROFIL) sebagai gambar kecil. Dilihat oleh semua pengguna SCE CENTRAL.", title: "Gambar profil: " + namaPapar(u.nama), submit: "Simpan gambar",
+    openForm({ live: true, liveNota: "Gambar disimpan dalam SCE CENTRAL sebagai gambar kecil. Dilihat oleh semua pengguna SCE CENTRAL.", title: "Gambar profil: " + namaPapar(u.nama), submit: "Simpan gambar",
       intro: note("Pilih gambar (JPEG / PNG), kemudian laras kedudukan: seret gambar dalam bulatan atau guna gelangsar Atas/Bawah, Kiri/Kanan dan Zum."), fields: [{ name: "fail", label: "Gambar", type: "file", required: true, full: true }],
       onSubmit: async (d) => {
         const g = d.fail; if (!g || !g.size) { toast("Sila pilih gambar."); return; }
@@ -3802,7 +3802,7 @@
       else ctl = '<input id="' + attrs + ' type="' + (fd.type || "text") + '"' + (fd.type === "file" ? "" : ' value="' + esc(fd.value == null ? "" : fd.value) + '"') + ">";
       return '<div class="field' + full + '"><label for="' + id + '">' + esc(fd.label) + (fd.required ? ' <span class="req">*</span>' : "") + "</label>" + ctl + (fd.help ? '<span class="field-help">' + esc(fd.help) + "</span>" : "") + '<span class="field-err" hidden></span></div>';
     }).join("");
-    modal.innerHTML = "<form novalidate>" + modalHead(cfg.title) + '<div class="modal-body">' + (cfg.intro || "") + (cfg.live ? note(cfg.liveNota || "Rekod sebenar DEV: disimpan dalam SCE-DEV-TASKS dan direkod dalam audit.") : note("Data contoh. Rekod disimpan dalam sesi tab ini sahaja.")) + '<div class="form-grid">' + fields + '</div></div><div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Batal</button><button type="submit" class="btn primary">' + esc(cfg.submit || "Simpan") + "</button></div></form>";
+    modal.innerHTML = "<form novalidate>" + modalHead(cfg.title) + '<div class="modal-body">' + (cfg.intro || "") + (cfg.live ? note(cfg.liveNota || "Disimpan dalam SCE CENTRAL dan direkod dalam audit.") : note("Data contoh. Rekod disimpan dalam sesi tab ini sahaja.")) + '<div class="form-grid">' + fields + '</div></div><div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Batal</button><button type="submit" class="btn primary">' + esc(cfg.submit || "Simpan") + "</button></div></form>";
     const form = modal.querySelector("form");
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
