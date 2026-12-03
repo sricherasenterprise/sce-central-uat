@@ -33,6 +33,7 @@ window.SCE_KAMUS_EN = {
   "Guna akaun ini": "Use this account", "Akaun bank disimpan dalam quotation ini bila anda tekan Simpan Draf.": "The bank account is saved in this quotation when you press Save Draft.",
   "Bank dan no. akaun (contoh OCBC – 1234567890)": "Bank and account no. (e.g. OCBC – 1234567890)", "Nama akaun": "Account name", "Akaun bank dikemas kini. Tekan Simpan Draf.": "Bank account updated. Press Save Draft.",
   "Slip akan dikunci. Untuk mengubahnya semula, tekan Buka Semula dan nyatakan sebab (direkod dalam audit).": "The payslip will be locked. To change it again, press Reopen and give a reason (recorded in the audit log).",
+  "PERCUBAAN": "TRIAL", "Sri Cheras Enterprise · Percubaan": "Sri Cheras Enterprise · Trial", "Versi percubaan SCE CENTRAL. Data Program dibaca daripada rekod syarikat secara baca sahaja.": "SCE CENTRAL trial version. Program data is read from company records, read-only.", "SCE CENTRAL · Percubaan": "SCE CENTRAL · Trial", "Versi percubaan SCE CENTRAL, bukan versi rasmi": "SCE CENTRAL trial version, not the official version",
   "Aktiviti Terkini": "Recent Activity", "Tugasan dikemas kini": "Task updated", "Dokumen ditambah": "Document added", "Dokumen dikemas kini": "Document updated", "Tiada aktiviti untuk dipapar.": "No activity to show.",
   "15 terkini daripada tugasan anda": "Latest 15 from your tasks", "15 terkini daripada tugasan dan dokumen yang anda boleh lihat": "Latest 15 from tasks and documents you can see", "Tugasan": "Tasks", "Dokumen": "Documents", "Memuatkan": "Loading",
   "Memuatkan rekod sebenar…": "Loading live records…", "Memuatkan butiran…": "Loading details…", "Memuatkan gambar…": "Loading photos…", "Memuatkan dokumen…": "Loading documents…",
@@ -272,6 +273,6 @@ window.SCE_KAMUS_EN = {
     [/^Lewat (\d+) hari · (.*)$/, "Overdue $1 days · $2"], [/^Laporan belum ada: (.+)$/, "Report missing: $1"], [/^Pemasangan signboard: (.+)$/, "Signboard installation: $1"], [/^(\d+) projek, 6 terkini dipapar$/, "$1 projects, latest 6 shown"],
     [/^(.+) · Event (\S+)$/, (t, m, a, b) => t(a) + " · Event " + b], [/^(Hari ini|Esok|Dalam (\d+) hari) · (.+)$/, (t, m, a, n, b) => (n ? "In " + n + " days" : t(a)) + " · " + b],
     [/^(\d+) daripada (\d+) tugasan selesai$/, "$1 of $2 tasks complete"], [/^(.+?) · (.+?) · PM: (.+)$/, (t, m, a, b, c) => t(a) + " · " + t(b) + " · PM: " + c], [/^(.+?) · PM: (.+)$/, (t, m, a, b) => t(a) + " · PM: " + b], [/^(\d+) daripada (\d+) selesai$/, "$1 of $2 complete"], [/^Lihat profil (.+)$/, "View profile $1"], [/^(\S+) · Tarikh akhir (.+)$/, "$1 · Due $2"],
-    [/^Versi (\S+)$/, "Version $1"], [/^SCE CENTRAL DEV · Versi (\S+)$/, "SCE CENTRAL DEV · Version $1"]
+    [/^Versi (\S+)$/, "Version $1"], [/^SCE CENTRAL DEV · Versi (\S+)$/, "SCE CENTRAL DEV · Version $1"], [/^SCE CENTRAL · Percubaan · Versi (\S+)$/, "SCE CENTRAL · Trial · Version $1"]
   ];
 })();

@@ -1366,8 +1366,10 @@
       .catch((e) => { LD.err[kind] = e.code === "TIADA_KEBENARAN" ? "Akaun anda tiada kebenaran untuk data ini." : (e.message || "Ralat memuatkan data."); })
       .finally(() => { LD.busy[kind] = false; if (kind === "notif") renderNotifs(); else if (["programs", "dbkl", "operations", "dashboard", "tasks", "payroll", "quotation", "projects", "staff"].includes(currentRoute())) refresh(); });
   }
-  const liveTag = '<span class="live-tag">Data sebenar · baca sahaja</span>';
-  const liveTagDev = '<span class="live-tag">Data sebenar DEV</span>'; // Tasks dan notifikasi: boleh ditulis, dalam SCE-DEV-TASKS
+  // Label sumber data ("Data sebenar · baca sahaja" / "Data sebenar DEV") dibuang atas permintaan pemilik (03/12/2026).
+  // Dikekalkan sebagai rentetan kosong supaya semua pemanggil sedia ada (panelHead, pageHead, Dashboard) tidak perlu diubah.
+  const liveTag = "";
+  const liveTagDev = "";
   // Pulangkan HTML keadaan memuat/ralat, atau null jika data sedia.
   function liveGate(kind) {
     if (LD.err[kind]) return '<section class="panel"><div class="empty"><p>' + esc(LD.err[kind]) + '</p><button type="button" class="btn" data-action="live-reload" data-kind="' + kind + '">Cuba lagi</button></div></section>';
@@ -4424,11 +4426,12 @@
       setTimeout(() => { if (LIVE_USER.role) { if (ST.list) stAvatarSaya(); else stLoad(); } }, 1200); // gambar profil sendiri di topbar
       $("#profile-name").textContent = nama;
       $("#profile-role").textContent = LIVE.roleLabel(LIVE_USER.role) + (LIVE_USER.jawatan ? " · " + LIVE_USER.jawatan : "");
-      $("#profile-pop").innerHTML = '<button type="button" class="pop-link" data-action="lt-pw">Tukar password</button>' + (LIVE_USER.role === "SUPER_ADMIN" ? '<a href="#access" class="pop-link">Pengguna & Akses</a>' : "") + '<button type="button" class="pop-link" data-live-logout>Log keluar</button>' + temaHtml() + '<p class="pop-versi">SCE CENTRAL DEV · Versi ' + esc(LIVE.versi) + "</p>";
-      $(".demo-pill").textContent = "DEV";
-      // Bar DEV kuning hanya untuk mod pratonton (?demo=1). Label DEV di topbar sudah memadai.
+      $("#profile-pop").innerHTML = '<button type="button" class="pop-link" data-action="lt-pw">Tukar password</button>' + (LIVE_USER.role === "SUPER_ADMIN" ? '<a href="#access" class="pop-link">Pengguna & Akses</a>' : "") + '<button type="button" class="pop-link" data-live-logout>Log keluar</button>' + temaHtml() + '<p class="pop-versi">SCE CENTRAL · Percubaan · Versi ' + esc(LIVE.versi) + "</p>";
+      $(".demo-pill").textContent = "PERCUBAAN"; // 03/12/2026: ganti "DEV" (pemilik) supaya difahami pengguna
+      $(".demo-pill").title = "Versi percubaan SCE CENTRAL, bukan versi rasmi";
+      // Bar kuning hanya untuk mod pratonton (?demo=1). Label PERCUBAAN di topbar sudah memadai.
       $(".demo-bar").hidden = true;
-      $("#sidebar-foot").innerHTML = "SCE CENTRAL DEV<br>Versi " + esc(LIVE.versi);
+      $("#sidebar-foot").innerHTML = "SCE CENTRAL · Percubaan<br>Versi " + esc(LIVE.versi);
       return;
     }
     $("#profile-avatar").textContent = me.charAt(0);

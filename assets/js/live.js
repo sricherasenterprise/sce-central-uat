@@ -11,7 +11,7 @@
   "use strict";
 
   // Versi aplikasi yang dipaparkan kepada pengguna. Naikkan bersama ?v= dalam index.html setiap kali dikemas kini.
-  const VERSI = "2026.12.02-1";
+  const VERSI = "2026.12.03-1";
   const API_URL = "https://script.google.com/macros/s/AKfycbxYxl2vb0bc1gCQ0RqsyOXHvydXcmQy8m59bfqpyAXkWXQTFpM9Z_zLDGkE5IyLjhag/exec";
   const K_TOKEN = "sce-live-token", K_USER = "sce-live-user", K_MT = "sce-live-mesti-tukar";
   const ROLE_LABEL = { SUPER_ADMIN: "SUPER ADMIN", MANAGEMENT: "MANAGEMENT", PROJECT_MANAGER: "PROJECT MANAGER", STAFF: "STAFF", VIEWER: "VIEWER" };
@@ -69,9 +69,9 @@
     box.className = "login-screen";
     box.innerHTML =
       '<form class="login-card" novalidate>' +
-        '<div class="login-brand"><span class="brand-mark" aria-hidden="true">SCE</span><div><strong>SCE CENTRAL</strong><small>Sri Cheras Enterprise · DEV</small></div></div>' +
+        '<div class="login-brand"><span class="brand-mark" aria-hidden="true">SCE</span><div><strong>SCE CENTRAL</strong><small>Sri Cheras Enterprise · Percubaan</small></div></div>' +
         '<h1>Log masuk</h1>' +
-        '<p class="login-note">Persekitaran DEV. Data Program dan Order Signboard dibaca daripada rekod sebenar secara baca sahaja.</p>' +
+        '<p class="login-note">Versi percubaan SCE CENTRAL. Data Program dibaca daripada rekod syarikat secara baca sahaja.</p>' +
         '<div class="login-msg" role="alert" hidden></div>' +
         '<div class="field"><label for="login-emel">Emel</label><input id="login-emel" type="email" autocomplete="username" required maxlength="254"></div>' +
         '<div class="field"><label for="login-pw">Password</label><input id="login-pw" type="password" autocomplete="current-password" required maxlength="200"></div>' +
