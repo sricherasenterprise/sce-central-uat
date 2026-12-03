@@ -11,7 +11,7 @@
   "use strict";
 
   // Versi aplikasi yang dipaparkan kepada pengguna. Naikkan bersama ?v= dalam index.html setiap kali dikemas kini.
-  const VERSI = "2026.12.03-2";
+  const VERSI = "2026.12.03-3";
   const API_URL = "https://script.google.com/macros/s/AKfycbxYxl2vb0bc1gCQ0RqsyOXHvydXcmQy8m59bfqpyAXkWXQTFpM9Z_zLDGkE5IyLjhag/exec";
   const K_TOKEN = "sce-live-token", K_USER = "sce-live-user", K_MT = "sce-live-mesti-tukar";
   const ROLE_LABEL = { SUPER_ADMIN: "SUPER ADMIN", MANAGEMENT: "MANAGEMENT", PROJECT_MANAGER: "PROJECT MANAGER", STAFF: "STAFF", VIEWER: "VIEWER" };
@@ -46,8 +46,16 @@
   }
 
   /** Panggil action backend dengan token sesi. Sesi tamat → kembali ke skrin login. */
+  // 03/12/2026 (Fasa 0.5): permintaan BACA SAHAJA dicuba semula bila server balas RALAT_SERVER (contoh had
+  // permintaan Google sementara). Permintaan simpan/ubah TIDAK dicuba semula supaya tiada rekod berganda.
+  const BACA_SAHAJA = /(\.list|\.get|\.summary|\.meta|\.config|\.besar|\.imej)$/;
   async function api(action, extra) {
-    const out = await post(Object.assign({ action: action, token: ss.get(K_TOKEN) || "" }, extra || {}));
+    let out;
+    for (let cubaan = 0; ; cubaan++) {
+      out = await post(Object.assign({ action: action, token: ss.get(K_TOKEN) || "" }, extra || {}));
+      if (out.ok || out.code !== "RALAT_SERVER" || !BACA_SAHAJA.test(action) || cubaan >= 2) break;
+      await new Promise((r) => setTimeout(r, 2000 * (cubaan + 1)));
+    }
     if (!out.ok && (out.code === "SESI_TAMAT")) { clear(); location.reload(); throw new Error(out.error); }
     if (!out.ok && out.code === "MESTI_TUKAR_PASSWORD") { ss.set(K_MT, "1"); location.reload(); throw new Error(out.error); }
     if (!out.ok) { const e = new Error(out.error || "Ralat."); e.code = out.code; throw e; }
