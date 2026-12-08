@@ -3211,10 +3211,28 @@
     return '<h3 class="sub-head" style="margin-top:16px">Akaun Bank (dicetak dalam quotation)</h3><div class="qt-bank"><div class="qt-bank-isi"><b>' + esc(b.bank) + '</b><span class="small muted">' + esc(b.namaAkaun || "") + "</span></div>" +
       (kunci ? "" : '<div class="qt-bank-butang">' + pilih + btn("Sunting", "qt-bank", "small") + "</div>") + "</div>" + tiada;
   }
+  /* No. Quotation terakhir + cadangan (09/12/2026): daripada senarai quotation tahun semasa. Terima 8 digit (20260038)
+   * dan 9 digit (202600048); cadangan ikut bilangan digit nombor terakhir. Server tetap menolak nombor berganda. */
+  function qtNoTerakhir(kecuali) {
+    const th = TODAY.slice(0, 4);
+    return (QT.list || []).filter((x) => x.quo_id !== kecuali && /^\d{8,10}$/.test(x.no_quo) && x.no_quo.slice(0, 4) === th)
+      .reduce((m, x) => (!m || Number(x.no_quo.slice(4)) > Number(m.no_quo.slice(4)) ? x : m), null);
+  }
+  function qtNoCadangan() {
+    const t = qtNoTerakhir("");
+    return t ? t.no_quo.slice(0, 4) + String(Number(t.no_quo.slice(4)) + 1).padStart(t.no_quo.length - 4, "0") : QT.cfg.cadanganNo;
+  }
+  /** Medan No. Quo. dengan panduan di bawahnya: rekod lepas, pelanggan dan cadangan nombor seterusnya. */
+  function qtMedanNo(e, kunci, dis) {
+    const t = kunci ? null : qtNoTerakhir(e.quo_id), c = qtNoCadangan();
+    return '<div class="field"><label for="qt-no-quo">No. Quo. / Invoice</label><input id="qt-no-quo" data-q="no_quo" value="' + esc(e.no_quo || "") + '"' + dis + (t ? ' aria-describedby="qt-no-bantu"' : "") + ">" +
+      (t ? '<div class="field-help qt-no-bantu" id="qt-no-bantu"><span>Rekod lepas: ' + esc(t.no_quo) + (isoKeHbt(t.tarikh) ? " (" + esc(isoKeHbt(t.tarikh)) + ")" : "") + '</span><b data-no-tr>' + esc(t.pelanggan || "") + "</b>" +
+        (e.quo_id ? "" : '<button type="button" class="link-btn" data-action="qt-no-guna" data-no="' + esc(c) + '">Guna nombor seterusnya: ' + esc(c) + "</button>") + "</div>" : "") + "</div>";
+  }
   function qtKosong(tpl) {
     const t = JSON.parse(JSON.stringify(tpl));
     t.bahagian.forEach((b) => b.item.forEach((i) => { i.kuantiti = String(i.kuantiti); i.harga = String(i.harga); }));
-    return Object.assign(t, { quo_id: "", version: "", status: "DRAF", tarikh: TODAY, no_quo: QT.cfg.cadanganNo, no_ruj: tpl.jenis === "SLU_PARLIMEN" || tpl.jenis === "SLU_PEMBANTAH" ? "SCE/SLU/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : tpl.jenis === "KAEDAH_3A" || tpl.jenis === "KAEDAH_3B" ? "SCE/" + (tpl.jenis === "KAEDAH_3A" ? "R3A" : "R3B") + "/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : "SCE/CS/" + TODAY.slice(5, 7) + "/", pelanggan: { nama: "", alamat: "", hantarKepada: "" }, untuk: "", rujukanDbkl: "", bank: qtBankLalai(tpl.jenis) });
+    return Object.assign(t, { quo_id: "", version: "", status: "DRAF", tarikh: TODAY, no_quo: qtNoCadangan(), no_ruj: tpl.jenis === "SLU_PARLIMEN" || tpl.jenis === "SLU_PEMBANTAH" ? "SCE/SLU/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : tpl.jenis === "KAEDAH_3A" || tpl.jenis === "KAEDAH_3B" ? "SCE/" + (tpl.jenis === "KAEDAH_3A" ? "R3A" : "R3B") + "/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : "SCE/CS/" + TODAY.slice(5, 7) + "/", pelanggan: { nama: "", alamat: "", hantarKepada: "" }, untuk: "", rujukanDbkl: "", bank: qtBankLalai(tpl.jenis) });
   }
   async function qtBuka(id, salin) {
     try {
@@ -3222,7 +3240,7 @@
       const q = o.quo;
       q.bahagian.forEach((b) => b.item.forEach((i) => { i.harga = i.harga_sen ? (i.harga_sen / 100).toFixed(2).replace(/\.00$/, "") : ""; }));
       ["potongan", "cukai", "lainLain"].forEach((k, n) => { const v = q.jumlah[["potongan_sen", "cukai_sen", "lain_sen"][n]]; q[k] = v ? (v / 100).toFixed(2) : ""; });
-      if (salin) Object.assign(q, { quo_id: "", version: "", status: "DRAF", no_quo: QT.cfg.cadanganNo, tarikh: TODAY });
+      if (salin) Object.assign(q, { quo_id: "", version: "", status: "DRAF", no_quo: qtNoCadangan(), tarikh: TODAY });
       QT.edit = q; refresh();
     } catch (e) { toast(e.message); }
   }
@@ -3290,7 +3308,7 @@
       (kunci ? "" : '<select class="inline-select qt-pilih" data-qt-item="' + bi + '" aria-label="Tambah item"><option value="">+ Tambah item…</option>' + qtItemTiada(e, bi).map((x) => '<option value="t' + x.i + '">' + esc(x.perkara.length > 80 ? x.perkara.slice(0, 80) + "…" : x.perkara) + "</option>").join("") + '<option value="kosong">Item kosong (tulis sendiri)</option></select>') + "</div>").join("");
     return pageHead(e.quo_id ? "Quotation " + e.no_quo : "Quotation Baharu", kunci ? "Quotation ini sudah dimuktamadkan dan dikunci." : "Templat " + (QT_JENIS[e.jenis] || e.jenis) + ". Ubah item, kuantiti dan harga mengikut projek.", liveTagDev) +
       '<section class="panel" id="quo-editor">' +
-        '<h3 class="sub-head">Maklumat Quotation</h3><div class="form-grid">' + inp("no_quo", "No. Quo. / Invoice", e.no_quo) + inp("no_ruj", "No. Ruj. Syarikat", e.no_ruj) + (kunci ? "" : '<div class="field"><span>&nbsp;</span>' + btn("Pilih / Jana No. Rujukan SCE", "qt-ruj", "small") + "</div>") + tq("tarikh", "Tarikh", e.tarikh) + "</div>" +
+        '<h3 class="sub-head">Maklumat Quotation</h3><div class="form-grid">' + qtMedanNo(e, kunci, dis) + inp("no_ruj", "No. Ruj. Syarikat", e.no_ruj) + (kunci ? "" : '<div class="field"><span>&nbsp;</span>' + btn("Pilih / Jana No. Rujukan SCE", "qt-ruj", "small") + "</div>") + tq("tarikh", "Tarikh", e.tarikh) + "</div>" +
         '<h3 class="sub-head" style="margin-top:16px">Pelanggan</h3><div class="form-grid">' + inp("pelanggan.nama", "Kepada (nama syarikat + no. pendaftaran)", e.pelanggan.nama) + ta("pelanggan.alamat", "Alamat", e.pelanggan.alamat, 2) + ta("pelanggan.hantarKepada", "Hantar kepada (pilihan)", e.pelanggan.hantarKepada, 2) + "</div>" +
         '<h3 class="sub-head" style="margin-top:16px">Butiran Projek</h3><div class="form-grid">' + ta("pengenalan", /^SLU_/.test(e.jenis) ? "Tajuk projek / permohonan" : qtKaedah(e) ? "Tajuk permohonan (cadangan pembangunan)" : "Pengenalan / cadangan pembangunan", e.pengenalan, 5) + inp("untuk", "UNTUK (Tetuan)", e.untuk) + inp("rujukanDbkl", "No. Rujukan DBKL", e.rujukanDbkl) + "</div>" +
         '<h3 class="sub-head" style="margin-top:16px">Item</h3>' + bahagian + (kunci ? "" : '<div style="margin-top:8px"><select class="inline-select qt-pilih" data-qt-bahagian aria-label="Tambah bahagian"><option value="">+ Tambah bahagian…</option>' + qtBahagianTiada(e).map((b) => '<option value="t' + b.i + '">' + esc(b.tajuk) + "</option>").join("") + '<option value="kosong">Bahagian kosong (tulis sendiri)</option></select></div>') +
@@ -3965,6 +3983,7 @@
     "pj-ruj"(el) { rjJanaBorang(el.dataset.ref); },
     "qt-ruj"() { qtRujukan(); },
     "qt-bank"() { qtBankSunting(); },
+    "qt-no-guna"(el) { qtBaca(); QT.edit.no_quo = el.dataset.no; refresh(); },
     "dk-reload"() { dkReload(); },
     "dk-tambah"() { dkBorang(null); },
     "dk-lihat"(el) { dkLihat(el.dataset.id); },
@@ -4429,9 +4448,10 @@
       $("#profile-pop").innerHTML = '<button type="button" class="pop-link" data-action="lt-pw">Tukar password</button>' + (LIVE_USER.role === "SUPER_ADMIN" ? '<a href="#access" class="pop-link">Pengguna & Akses</a>' : "") + '<button type="button" class="pop-link" data-live-logout>Log keluar</button>' + temaHtml() + '<p class="pop-versi">SCE CENTRAL · Percubaan · Versi ' + esc(LIVE.versi) + "</p>";
       $(".demo-pill").textContent = "PERCUBAAN"; // 03/12/2026: ganti "DEV" (pemilik) supaya difahami pengguna
       $(".demo-pill").title = "Versi percubaan SCE CENTRAL, bukan versi rasmi";
+      if (LIVE.ujian) { $(".demo-pill").textContent = "UJIAN"; $(".demo-pill").title = "Persekitaran UJIAN: data rekaan, bukan data sebenar"; $(".demo-pill").classList.add("pill-ujian"); } // Fasa 0.8, localhost sahaja
       // Bar kuning hanya untuk mod pratonton (?demo=1). Label PERCUBAAN di topbar sudah memadai.
       $(".demo-bar").hidden = true;
-      $("#sidebar-foot").innerHTML = "SCE CENTRAL · Percubaan<br>Versi " + esc(LIVE.versi);
+      $("#sidebar-foot").innerHTML = "SCE CENTRAL · " + (LIVE.ujian ? "UJIAN" : "Percubaan") + "<br>Versi " + esc(LIVE.versi);
       return;
     }
     $("#profile-avatar").textContent = me.charAt(0);

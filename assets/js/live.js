@@ -11,9 +11,22 @@
   "use strict";
 
   // Versi aplikasi yang dipaparkan kepada pengguna. Naikkan bersama ?v= dalam index.html setiap kali dikemas kini.
-  const VERSI = "2026.12.03-4";
-  const API_URL = "https://script.google.com/macros/s/AKfycbxYxl2vb0bc1gCQ0RqsyOXHvydXcmQy8m59bfqpyAXkWXQTFpM9Z_zLDGkE5IyLjhag/exec";
-  const K_TOKEN = "sce-live-token", K_USER = "sce-live-user", K_MT = "sce-live-mesti-tukar";
+  const VERSI = "2026.12.09-1";
+  const API_URL_RASMI = "https://script.google.com/macros/s/AKfycbxYxl2vb0bc1gCQ0RqsyOXHvydXcmQy8m59bfqpyAXkWXQTFpM9Z_zLDGkE5IyLjhag/exec";
+  // Persekitaran UJIAN (03/12/2026, Fasa 0.8): backend "SCE CENTRAL - UJIAN" dengan data rekaan. HANYA di komputer
+  // pembangun (localhost): buka ?env=ujian untuk guna UJIAN, ?env=rasmi untuk kembali. Laman awam sentiasa guna rasmi.
+  const API_URL_UJIAN = "";
+  const TEMPATAN = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  let envPilih = "";
+  try {
+    const p = new URLSearchParams(location.search).get("env");
+    if (TEMPATAN && (p === "ujian" || p === "rasmi")) sessionStorage.setItem("sce.env", p);
+    envPilih = TEMPATAN ? sessionStorage.getItem("sce.env") || "" : "";
+  } catch (e) { /* tiada storan: kekal rasmi */ }
+  const UJIAN = !!(TEMPATAN && API_URL_UJIAN && envPilih === "ujian");
+  const API_URL = UJIAN ? API_URL_UJIAN : API_URL_RASMI;
+  const SFX = UJIAN ? "-ujian" : ""; // sesi UJIAN dan rasmi disimpan berasingan
+  const K_TOKEN = "sce-live-token" + SFX, K_USER = "sce-live-user" + SFX, K_MT = "sce-live-mesti-tukar" + SFX;
   const ROLE_LABEL = { SUPER_ADMIN: "SUPER ADMIN", MANAGEMENT: "MANAGEMENT", PROJECT_MANAGER: "PROJECT MANAGER", STAFF: "STAFF", VIEWER: "VIEWER" };
 
   const ss = {
@@ -24,7 +37,7 @@
   // Pindah sesi lama (sessionStorage) ke localStorage sekali sahaja.
   try { ["sce-live-token", "sce-live-user", "sce-live-mesti-tukar"].forEach((k) => { const v = sessionStorage.getItem(k); if (v && !localStorage.getItem(k)) localStorage.setItem(k, v); sessionStorage.removeItem(k); }); } catch (e) { /* tiada storan */ }
   // Log keluar / log masuk di tab lain: muat semula tab ini.
-  window.addEventListener("storage", (ev) => { if (ev.key === "sce-live-token" && (ev.oldValue || "") !== (ev.newValue || "")) location.reload(); });
+  window.addEventListener("storage", (ev) => { if (ev.key === K_TOKEN && (ev.oldValue || "") !== (ev.newValue || "")) location.reload(); });
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const demo = new URLSearchParams(location.search).get("demo") === "1";
 
@@ -158,5 +171,5 @@
   document.addEventListener("click", (ev) => { if (ev.target.closest("[data-live-logout]")) { ev.preventDefault(); logout(); } });
 
   const setUser = (u) => ss.set(K_USER, JSON.stringify(u));
-  window.SCE_LIVE = Object.freeze({ setUser: setUser, versi: VERSI, demo: demo, user: user, api: api, logout: logout, renderLogin: renderLogin, mustChange: mustChange, renderChangePassword: renderChangePassword, roleLabel: (r) => ROLE_LABEL[r] || r, esc: esc });
+  window.SCE_LIVE = Object.freeze({ setUser: setUser, versi: VERSI, ujian: UJIAN, demo: demo, user: user, api: api, logout: logout, renderLogin: renderLogin, mustChange: mustChange, renderChangePassword: renderChangePassword, roleLabel: (r) => ROLE_LABEL[r] || r, esc: esc });
 })();
