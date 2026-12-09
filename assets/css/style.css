@@ -1126,3 +1126,43 @@ button.cc-kpi:hover .cc-kpi-pergi { color: var(--cc-aksen-teks); opacity: 1; }
 .qt-no-bantu b { color: var(--text-2); overflow-wrap: anywhere; }
 .qt-no-bantu .link-btn { padding: 2px 0; text-align: left; }
 .field > label[for="qt-no-quo"] { font-weight: 400; }
+
+/* Penanda sibuk (09/12/2026) */
+@keyframes sb-pusing { to { transform: rotate(360deg); } }
+button.sibuk { cursor: progress; opacity: .8; pointer-events: none; }
+button.sibuk::before, .sb-status::before { content: ""; display: inline-block; flex: none; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sb-pusing .8s linear infinite; vertical-align: -2px; }
+button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6px; }
+.sb-status { position: fixed; left: 50%; bottom: var(--s5); z-index: 96; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: var(--r-sm); background: var(--teal-solid); color: #fff; font-weight: 600; box-shadow: var(--shadow-float); transform: translateX(-50%); visibility: hidden; max-width: calc(100vw - 32px); }
+.sb-status.papar { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { button.sibuk::before, .sb-status::before { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; } }
+
+/* Quotation: senarai, bar atas, buang, format teks (09/12/2026) */
+.qt-tindakan { display: flex; gap: var(--s2); align-items: center; }
+.btn.qt-buka { font-weight: 700; min-width: 72px; font-size: var(--fs-label); min-height: 36px; }
+.btn.qt-buang svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.btn.qt-buang.small { min-height: 36px; min-width: 38px; padding: 0 9px; }
+.btn.btn-bahaya:hover { background: var(--bad-solid); border-color: var(--bad-solid); }
+.qt-no-link { padding: 6px 0; white-space: nowrap; font-weight: 700; }
+.qt-atas { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding-bottom: var(--s4); margin-bottom: var(--s4); border-bottom: 1px solid var(--border); }
+.qt-kaya-medan { gap: 4px; }
+.qt-fmt { display: flex; gap: 4px; }
+.qt-fmt-btn { min-width: 34px; height: 32px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; }
+.qt-fmt-btn:hover, .qt-fmt-btn:focus-visible { background: var(--surface-sunk); border-color: var(--text-3); }
+.qt-fmt-btn.f-bold { font-weight: 800; } .qt-fmt-btn.f-italic { font-style: italic; font-family: Georgia, serif; } .qt-fmt-btn.f-underline { text-decoration: underline; }
+.qt-kaya { min-height: 64px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.qt-kaya.satu { min-height: 40px; }
+.qt-kaya[aria-readonly] { background: var(--surface-sunk); color: var(--text-2); }
+.qt-akaun-beza { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s2); padding: var(--s3) var(--s4); border: 1px solid var(--bad); border-radius: var(--r-sm); background: var(--bad-tint); color: var(--text); }
+.qt-banding { display: grid; gap: 4px; margin: var(--s3) 0 0; } .qt-banding dt { color: var(--text-2); font-size: var(--fs-label); } .qt-banding dd { margin: 0 0 var(--s2); overflow-wrap: anywhere; }
+.qt-ayat { display: block; margin: 0; color: var(--text-2); } .qt-ayat b { color: var(--text); }
+
+/* Cetakan quotation: jadual item ditutup dengan garisan pada setiap halaman dan disambung dengan tajuk lajur (09/12/2026) */
+.quo-tutup { display: none; }
+@media print {
+  #print-area .quo-item thead, #print-area .q3b-item thead { display: table-header-group; break-inside: avoid; }
+  #print-area .quo-tutup { display: table-footer-group; break-inside: avoid; }
+  #print-area .quo .quo-tutup td { height: 0; padding: 0 !important; line-height: 0; border: 0; border-top: 1px solid #555; }
+  #print-area .q3b .quo-tutup td { border-top-color: #7a3b0c; }
+  #print-area .quo-item tr, #print-area .quo-ringkas, #print-area .q3b-ringkas, #print-area .quo-terma, #print-area .quo-akhir, #print-area .q3b-akhir, #print-area .q3b-setuju { break-inside: avoid; }
+  #print-area .q3b-sah { break-after: avoid; }
+}

@@ -2,6 +2,19 @@
  * Kunci = teks BM tepat seperti dipaparkan (ruang dirapatkan). Tambah entri baharu di sini bila ada teks baharu.
  * Istilah rasmi kekal: Tetuan, JPRB, DBKL, Kaedah 3A/3B, Comm. Strategy, SLU, No. Fail. */
 window.SCE_KAMUS_EN = {
+  /* ---- Quotation 09/12/2026 ---- */
+  "Tukar gambar": "Change photo", "Sedang menyimpan… Sila tunggu.": "Saving… Please wait.", "Buka quotation": "Open quotation", "Buang quotation": "Remove quotation", "Mula sunting": "Start editing",
+  "Lain-lain (MPAJ, MPS dan projek lain)": "Others (MPAJ, MPS and other projects)", "Jenis Kerja": "Type of Work", "Perkara / jenis kerja": "Subject / type of work", "Pihak berkuasa": "Authority", "No. Rujukan pihak berkuasa": "Authority ref. no.",
+  "cth Pemasangan papan tanda projek": "e.g. Pemasangan papan tanda projek", "Pilih atau taip sendiri": "Choose or type your own", "Ayat pengesahan di bahagian bawah quotation:": "Acceptance sentence at the bottom of the quotation:",
+  "Tukar akaun dalam Terma & Syarat?": "Change the account in Terms & Conditions?", "Akaun Bank sudah ditukar, tetapi Terma & Syarat masih menyebut akaun lama.": "The bank account was changed, but the Terms & Conditions still mention the old account.",
+  "Sekarang": "Now", "Akan jadi": "Will become", "Ya, tukar ayat ini": "Yes, change this sentence", "Terma & Syarat masih menyebut akaun lain:": "The Terms & Conditions still mention another account:", "Tukar ikut akaun dipilih": "Use the selected account",
+  "Ayat akaun ditukar. Tekan Simpan Draf.": "Account sentence changed. Click Save Draft.", "Quotation boleh disunting sekarang. Nombor kekal sama.": "The quotation can be edited now. The number stays the same.",
+  "Quotation ini sudah dimuktamadkan. Tekan Sunting untuk mengubahnya dengan nombor yang sama.": "This quotation is finalised. Click Edit to change it under the same number.",
+  "Nombor quotation kekal sama. Selepas siap, tekan Muktamadkan semula supaya tandatangan + cop dicetak.": "The quotation number stays the same. When done, finalise it again so the signature + stamp are printed.",
+  "Perubahan terakhir akan disimpan, kemudian quotation dikunci dan dicetak dengan imej tandatangan + cop. Tekan Sunting jika perlu mengubahnya semula.": "Your latest changes are saved, then the quotation is locked and printed with the signature + stamp. Click Edit if it needs changing again.",
+  "Perhatian: akaun dalam Terma & Syarat tidak sama dengan Akaun Bank yang dipilih.": "Note: the account in the Terms & Conditions differs from the selected bank account.",
+  "Sebab (min 5 aksara, contoh: tukar harga)": "Reason (min 5 characters, e.g. price change)", "Sebab (wajib untuk quotation muktamad)": "Reason (required for finalised quotations)", "Saya pasti mahu membuang quotation ini": "I am sure I want to remove this quotation", "Ya, buang quotation": "Yes, remove quotation", "Tindakan ini direkod dalam audit.": "This action is recorded in the audit log.",
+  "Quotation ini akan dibuang dari senarai dan nombornya boleh digunakan semula. Rekod asal masih disimpan dan boleh dipulihkan oleh SUPER ADMIN jika perlu.": "This quotation will be removed from the list and its number can be reused. The original record is kept and can be restored by SUPER ADMIN if needed.",
   /* ---- Rangka & navigasi ---- */
   "Langkau ke kandungan": "Skip to content", "Modul": "Modules", "Tetapan": "Settings", "No. Rujukan": "Ref. No.", "Slip Gaji": "Payslips",
   "Pengguna & Akses": "Users & Access", "Direktori Staf": "Staff Directory", "Notifikasi": "Notifications", "Navigasi modul": "Module navigation",
@@ -245,6 +258,7 @@ window.SCE_KAMUS_EN = {
   const BULAN = { Januari: "January", Februari: "February", Mac: "March", April: "April", Mei: "May", Jun: "June", Julai: "July", Ogos: "August", September: "September", Oktober: "October", November: "November", Disember: "December" };
   const UNIT = { fail: "files", projek: "projects", dokumen: "documents", tugasan: "tasks", rekod: "records", order: "orders", akaun: "accounts", program: "programs", slip: "payslips", quotation: "quotations" };
   window.SCE_POLA_EN = [
+    [/^Buang quotation (.+)\?$/, "Remove quotation $1?"], [/^Buang quotation (.+)$/, "Remove quotation $1"], [/^Quotation (.+) dibuang\.$/, "Quotation $1 removed."], [/^Sunting quotation (.+)$/, "Edit quotation $1"],
     [/^(\d+) daripada (\d+) (fail|projek|dokumen|tugasan|rekod|order|program|slip|quotation)$/, (t, m, a, b, u) => a + " of " + b + " " + UNIT[u]],
     [/^daripada (\d+) projek$/, (t, m, a) => "of " + a + " projects"],
     [/^(\d+) (fail|projek|dokumen|tugasan|rekod|order|akaun|program|slip|quotation)$/, (t, m, a, u) => a + " " + UNIT[u]],
