@@ -301,6 +301,7 @@
   ICON.payroll = ICON.finance;
   ICON.quotation = ICON.documents;
   ICON.rujukan = '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>';
+  ICON.muat = '<path d="M20 11a8 8 0 0 0-14.500-4L3 9.500M3 4v5.500h5.500M4 13a8 8 0 0 0 14.500 4l2.500-2.500M21 20v-5.500h-5.500"/>';
   const icon = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[n] + "</svg>";
 
   function panelHead(title, sub, action, tag) {
@@ -3003,7 +3004,7 @@
   const SIBUK = new Map();
   let klikKini = "", klikHalaman = "", klikMasa = 0, simpanKini = 0;
   const sbKunci = (el) => [el.dataset.action, el.dataset.id, el.dataset.emel, el.dataset.b, el.dataset.i].map((x) => x || "").join("|");
-  function sbTanda() {
+  function sibukTanda() {
     document.querySelectorAll("button[data-action]").forEach((b) => {
       const on = SIBUK.has(sbKunci(b));
       if (on === b.classList.contains("sibuk")) return;
@@ -3013,8 +3014,8 @@
   }
   function sbJaga(p, kunci) {
     if (!kunci || !p || typeof p.then !== "function") return;
-    SIBUK.set(kunci, (SIBUK.get(kunci) || 0) + 1); sbTanda();
-    const lepas = () => { const n = SIBUK.get(kunci) - 1; if (n > 0) SIBUK.set(kunci, n); else SIBUK.delete(kunci); sbTanda(); };
+    SIBUK.set(kunci, (SIBUK.get(kunci) || 0) + 1); sibukTanda();
+    const lepas = () => { const n = SIBUK.get(kunci) - 1; if (n > 0) SIBUK.set(kunci, n); else SIBUK.delete(kunci); sibukTanda(); };
     p.then(lepas, lepas);
   }
   function sbStatus(n) {
@@ -3968,7 +3969,7 @@
     const y = window.scrollY;
     save();
     render(false);
-    if (SIBUK.size) sbTanda();
+    if (SIBUK.size) sibukTanda();
     window.scrollTo(0, y);
     const next = id && document.getElementById(id);
     if (next && next !== document.body) {
@@ -4097,6 +4098,14 @@
     "notif-toggle"() { togglePop("notif"); },
     "profile-toggle"() { togglePop("profile"); },
     "bahasa-tukar"() { if (window.SCE_BAHASA) SCE_BAHASA.tetap(SCE_BAHASA.semasa === "en" ? "bm" : "en"); },
+    /* Muat Terkini (09/12/2026): ganti Ctrl+Shift+R. Alamat unik (?kini=) memaksa pelayar mengambil index.html baharu; CSS/JS ikut ?v=. */
+    "muat-terkini"() {
+      if (simpanKini > 0) { toast("Masih menyimpan. Tunggu sekejap, kemudian tekan Muat Terkini semula."); return; }
+      if (navigator.onLine === false) { toast("Tiada sambungan internet. Cuba semula bila talian ada."); return; }
+      if ((qtBerubah() || (GJ.edit && GJ.edit.status !== "MUKTAMAD")) && !window.confirm("Borang yang sedang dibuka akan ditutup. Perubahan yang belum disimpan akan hilang. Muat terkini sekarang?")) return;
+      const u = new URL(location.href); u.searchParams.set("kini", Date.now()); location.replace(u.href);
+      return new Promise((ok) => setTimeout(ok, 15000)); // butang berputar sehingga halaman dimuat semula
+    },
     "tema-tukar"() { if (!window.SCE_TEMA) return; SCE_TEMA.tetap(document.documentElement.getAttribute("data-theme") === "dark" ? "cerah" : "gelap"); temaIkon(); },
     "read-all"() { DAL.notifications().forEach((n) => { if (!n.readBy.includes(me)) n.readBy.push(me); }); refresh(); },
     "open-notif"(el) {
@@ -4667,6 +4676,11 @@
     $("#nav").innerHTML = NAV.map(([group, items]) => { const shown = items.filter(([id]) => canRoute(id) && !NAV_SOROK.includes(id)); return shown.length ? '<div class="nav-group"><div class="nav-label">' + group + "</div>" + shown.map(([id, label]) => '<a href="#' + id + '" data-route="' + id + '">' + icon(id) + "<span>" + esc(label) + "</span></a>").join("") + "</div>" : ""; }).join("");
     $("#menu-btn").innerHTML = icon("menu");
     renderIdentity();
+    if (LIVE_USER) {
+      const m = $("#muat-btn"); m.innerHTML = icon("muat") + "<span>Muat Terkini</span>"; m.hidden = false;
+      const u = new URL(location.href);
+      if (u.searchParams.has("kini")) { u.searchParams.delete("kini"); try { history.replaceState(null, "", u.href); } catch (e) { /* abaikan */ } toast("Siap. Anda menggunakan versi dan data terkini."); }
+    }
     render(true);
     // Segar semula profil (role, jawatan, kebenaran PAYROLL) di latar; muat semula jika berubah.
     if (LIVE_USER) LIVE.api("auth.me").then((m) => { const a = LIVE_USER, b = m.user; if (a.role !== b.role || a.nama !== b.nama || a.jawatan !== b.jawatan || !!a.payroll !== !!b.payroll) { LIVE.setUser(b); location.reload(); } }).catch(() => { /* api() mengurus sesi tamat */ });

@@ -9,16 +9,16 @@
   <title>Dashboard · SCE CENTRAL</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23102B3A'/%3E%3Cpath d='M8 21h16M8 16h11M8 11h16' stroke='%2333C2B8' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
   <!-- PWA (03/12/2026, Fasa 0.6): pasang sebagai ikon di telefon. Tiada service worker (elak versi lama tersimpan). -->
-  <link rel="manifest" href="manifest.webmanifest?v=20261209-3">
+  <link rel="manifest" href="manifest.webmanifest?v=20261209-4">
   <meta name="theme-color" content="#142B46">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="SCE CENTRAL">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <script src="assets/js/tema.js?v=20261209-3"></script>
-  <script src="assets/js/kamus-en.js?v=20261209-3"></script>
-  <script src="assets/js/bahasa.js?v=20261209-3"></script>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261209-3">
+  <script src="assets/js/tema.js?v=20261209-4"></script>
+  <script src="assets/js/kamus-en.js?v=20261209-4"></script>
+  <script src="assets/js/bahasa.js?v=20261209-4"></script>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261209-4">
 </head>
 <body>
   <button type="button" class="skip-link" data-action="skip">Langkau ke kandungan</button>
@@ -47,6 +47,7 @@
         </div>
         <span class="demo-pill" title="Semua angka dan nama pada halaman ini ialah data contoh">DATA CONTOH</span>
         <div class="topbar-actions">
+          <button type="button" class="icon-btn muat-btn" id="muat-btn" data-action="muat-terkini" aria-label="Muat Terkini" title="Muat versi dan data terkini (sama seperti Ctrl+Shift+R)" hidden></button>
           <button type="button" class="icon-btn bahasa-btn" id="bahasa-btn" data-action="bahasa-tukar" aria-label="Tukar bahasa" hidden></button>
           <button type="button" class="icon-btn" id="tema-btn" data-action="tema-tukar" aria-label="Tukar tema" hidden></button>
           <div class="pop-wrap" id="notif-wrap">
@@ -80,7 +81,7 @@
 
   <noscript><p class="noscript">SCE CENTRAL memerlukan JavaScript untuk memaparkan dashboard ini.</p></noscript>
   <!-- Nombor versi (?v=): tukar setiap kali CSS/JS dikemas kini supaya pelayar memuat fail baharu. -->
-  <script src="assets/js/live.js?v=20261209-3" defer></script>
-  <script src="assets/js/app.js?v=20261209-3" defer></script>
+  <script src="assets/js/live.js?v=20261209-4" defer></script>
+  <script src="assets/js/app.js?v=20261209-4" defer></script>
 </body>
 </html>
