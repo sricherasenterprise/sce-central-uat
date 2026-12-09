@@ -1172,3 +1172,12 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
   #print-area .quo-item tr, #print-area .quo-ringkas, #print-area .q3b-ringkas, #print-area .quo-terma, #print-area .quo-akhir, #print-area .q3b-akhir, #print-area .q3b-setuju { break-inside: avoid; }
   #print-area .q3b-sah { break-after: avoid; }
 }
+
+/* Cetakan Communication Strategy ikut dokumen Triterra (09/12/2026): kuning / biru muda / peach, tajuk jadual coklat */
+.quo-cs .q3-kotak th { color: #002060; } .quo-cs .q3-kotak td:first-child { background: #B6DDE8; } .quo-cs .q3-kotak td:last-child, .quo-cs .q3-besar { background: #FBD4B4; } .quo-cs .q3-kotak td:last-child { text-align: left; }
+.quo-cs .q3-pihak th, .quo-cs .q3-item th { background: #984806; } .quo-cs .q3-pihak th, .quo-cs .q3-item th:nth-child(2) { text-align: left; }
+.quo-cs .cs-emel { color: #0000FF; text-decoration: underline; }
+.quo:not(.q3b).quo-cs .q3-baris { grid-template-columns: 34px 1fr; text-align: left; } .quo:not(.q3b).quo-cs .cs-sub { margin-left: 34px; } .quo:not(.q3b).quo-cs .q3-baris .q3-baris { grid-template-columns: 24px 1fr; } .quo:not(.q3b).quo-cs .cs-sub { grid-template-columns: 24px 1fr; }
+.quo-cs .q3-item tr.cs-tajuk td { padding-top: 12px; } .quo-cs .cs-terma .q3-baris { margin-top: 2px; }
+@media print { #print-area .quo-cs .cs-tajuk { break-after: avoid; } #print-area .quo-cs * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.quo:not(.q3b).quo-cs .q3-item .lu-acara tr td { border: 0 !important; padding: 1px 10px 1px 0 !important; width: auto; } .quo:not(.q3b).quo-cs .quo-nama small { font-weight: 700; text-shadow: 1px 1px 2px rgba(0, 0, 0, .3); }
