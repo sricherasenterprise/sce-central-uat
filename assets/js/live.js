@@ -11,7 +11,7 @@
   "use strict";
 
   // Versi aplikasi yang dipaparkan kepada pengguna. Naikkan bersama ?v= dalam index.html setiap kali dikemas kini.
-  const VERSI = "2026.12.09-2";
+  const VERSI = "2026.12.09-3";
   const API_URL_RASMI = "https://script.google.com/macros/s/AKfycbxYxl2vb0bc1gCQ0RqsyOXHvydXcmQy8m59bfqpyAXkWXQTFpM9Z_zLDGkE5IyLjhag/exec";
   // Persekitaran UJIAN (03/12/2026, Fasa 0.8): backend "SCE CENTRAL - UJIAN" dengan data rekaan. HANYA di komputer
   // pembangun (localhost): buka ?env=ujian untuk guna UJIAN, ?env=rasmi untuk kembali. Laman awam sentiasa guna rasmi.

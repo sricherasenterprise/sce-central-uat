@@ -2697,7 +2697,7 @@
         { h: "ID", r: (x) => '<span class="tnum">' + esc(x.slip_id) + "</span>" }, { h: "Pekerja", r: (x) => esc(x.nama) }, { h: "Bulan", r: (x) => esc(gjBulanLabel(x.bulan)) },
         { h: "Gaji Kasar", num: true, r: (x) => "RM " + gjRM(x.gaji_kasar_sen) }, { h: "Gaji Bersih", num: true, r: (x) => "<b>RM " + gjRM(x.gaji_bersih_sen) + "</b>" },
         { h: "Status", r: (x) => '<span class="badge ' + (x.status === "MUKTAMAD" ? "good" : "warn") + '">' + esc(x.status === "MUKTAMAD" ? "Muktamad" : "Draf") + "</span>" },
-        { h: "Tindakan", r: (x) => '<div class="row-actions">' + btn("Buka", "gj-buka", "small", ' data-id="' + esc(x.slip_id) + '"') + (gjBolehBuang(x) ? gjButangBuang(x.slip_id) : "") + "</div>" }
+        { h: "Tindakan", r: (x) => '<div class="qt-tindakan">' + btn("Buka", "gj-buka", "small primary qt-buka", ' data-id="' + esc(x.slip_id) + '"') + (gjBolehBuang(x) ? gjButangBuang(x.slip_id) : "") + "</div>" }
       ], list, empty(GJ.cfg.pekerja.length ? "Belum ada slip. Klik + Slip Baharu." : "Tambah pekerja dahulu (tab Pekerja).")) + "</section>";
   }
 
@@ -2927,7 +2927,7 @@
   }
   /** Buang slip: semua pengguna Slip Gaji; MUKTAMAD perlu sebab (server juga menyemak). */
   const gjBolehBuang = (x) => !!(x && x.slip_id); // Keputusan pemilik 17/11/2026: semua pengguna Slip Gaji (MUKTAMAD perlu sebab)
-  const gjButangBuang = (id, berlabel) => '<button type="button" class="btn small btn-buang" data-action="gj-padam-slip" data-id="' + esc(id) + '" aria-label="Buang slip ' + esc(id) + '" title="Buang slip">' + icon("trash") + (berlabel ? "<span>Buang</span>" : "") + "</button>";
+  const gjButangBuang = (id, berlabel) => '<button type="button" class="btn btn-bahaya qt-buang' + (berlabel ? "" : " small") + '" data-action="gj-padam-slip" data-id="' + esc(id) + '" aria-label="Buang slip ' + esc(id) + '" title="Buang slip">' + icon("trash") + (berlabel ? "<span>Buang</span>" : "") + "</button>";
   function gjBuang(id) {
     const x = GJ.edit && GJ.edit.slip_id === id ? GJ.edit : (GJ.slip || []).find((r) => r.slip_id === id);
     if (!x) return;
@@ -4211,7 +4211,7 @@
     "gj-reload"() { gjReload(); },
     "gj-pekerja"(el) { gjPekerjaForm(el.dataset.id || ""); },
     "gj-baru"() { gjBaru(); },
-    "gj-buka"(el) { gjBuka(el.dataset.id); },
+    "gj-buka"(el) { return gjBuka(el.dataset.id); },
     "gj-padam-slip"(el) { gjBuang(el.dataset.id); },
     "gj-resit-tambah"(el) { gjResitTambah(el.dataset.k); },
     "gj-resit-lihat"(el) { gjResitLihat(el.dataset.id); },
