@@ -2055,7 +2055,7 @@
 
   /* ========== No. Rujukan SCE (daftar running number, 18/11/2026) ========== */
   /* Rekod diimport dari fail "Running Number - Sri Cheras Enterprise"; nombor baharu dijana oleh SCE CENTRAL (rujukan.jana). */
-  const RJ = { list: null, bolehJana: false, bolehUbah: false, err: null, busy: false };
+  const RJ = { list: null, bolehJana: false, bolehUbah: false, bolehBuang: false, err: null, busy: false };
   const RJ_SIRI = { CS: "Comm. Strategy (BIL./CS)", LU: "SLU (BIL./LU)", SURAT: "Surat (L-0000)", R3A: "Kaedah 3A (SCE/R3A)", R3B: "Kaedah 3B (SCE/R3B)", SLU: "Quotation SLU (SCE/SLU)", INV: "Invois" };
   const RJ_SIRI_PENDEK = { CS: "CS", LU: "SLU", SURAT: "Surat", R3A: "Kaedah 3A", R3B: "Kaedah 3B", SLU: "Quo. SLU", INV: "Invois" };
   const rjNormalFail = (v) => { const s = String(v || "").toUpperCase().replace(/\s+/g, "").replace(/[.]/g, ""); return /\*/.test(s) || !/\d/.test(s) ? "" : s; };
@@ -2063,7 +2063,7 @@
     if (RJ.busy || !LIVE_USER || LIVE_USER.role === "VIEWER") return;
     RJ.busy = true;
     LIVE.api("rujukan.list")
-      .then((o) => { RJ.list = o.rujukan || []; RJ.bolehJana = !!o.bolehJana; RJ.bolehUbah = !!o.bolehUbah; RJ.err = null; })
+      .then((o) => { RJ.list = o.rujukan || []; RJ.bolehJana = !!o.bolehJana; RJ.bolehUbah = !!o.bolehUbah; RJ.bolehBuang = !!o.bolehBuang; RJ.err = null; })
       .catch((e) => { RJ.list = RJ.list || []; RJ.err = e.code === "TINDAKAN_TAK_SAH" ? "Daftar No. Rujukan belum aktif (backend belum dikemas kini)." : e.message; })
       .finally(() => { RJ.busy = false; if (["rujukan", "projects"].includes(currentRoute())) refresh(); });
   }
@@ -2189,7 +2189,7 @@
         { h: "No. Fail DBKL", r: (r) => '<span class="small">' + esc(r.no_fail || "—") + "</span>" },
         { h: "Projek", r: (r) => (r.project_id ? '<button type="button" class="text-link" data-action="pj-buka" data-ref="' + esc(r.project_id) + '">' + esc(projekNama(r) || r.project_id) + "</button>" : '<span class="muted">—</span>') },
         { h: "Sumber", r: (r) => '<span class="small muted">' + (r.sumber === "IMPORT" ? "Fail lama" : esc(namaPapar(r.oleh || ""))) + "</span>" }
-      ], list, empty("Tiada rekod sepadan.")) + "</section>";
+      ].concat(RJ.bolehBuang ? [{ h: "", r: (r) => rjButangBuang(r) }] : []), list, empty("Tiada rekod sepadan.")) + "</section>";
   }
 
   /** Borang jana nombor dari halaman daftar (pilih projek atau isi tetuan / perkara). */
@@ -2219,11 +2219,31 @@
     pjEl.addEventListener("change", () => { const x = pjCari(pjRefDariTeks(pjEl.value)); if (!x) return; fm.querySelector("[name=tetuan]").value = x.nama; if (x.src && x.src.noFail) fm.querySelector("[name=no_fail]").value = x.src.noFail; });
   }
 
+  /* Padam No. Rujukan (14/12/2026): semua yang boleh jana. Rekod ditanda DIBUANG (baris kekal dalam Sheet), sebab wajib, audit.
+   * Nombor yang dipadam boleh dijana semula. */
+  const rjButangBuang = (r, berlabel) => '<button type="button" class="btn btn-bahaya' + (berlabel ? "" : " small") + '" data-action="rj-buang" data-id="' + esc(r.ruj_id) + '" aria-label="Padam No. Rujukan ' + esc(r.no_rujukan) + '" title="Padam No. Rujukan">' + icon("trash") + (berlabel ? "<span>Padam</span>" : "") + "</button>";
+  function rjBuang(id) {
+    const r = (RJ.list || []).find((x) => x.ruj_id === id); if (!r) return;
+    openForm({ live: true, liveNota: "Tindakan ini direkod dalam audit.", title: "Padam No. Rujukan " + r.no_rujukan + "?", submit: "Ya, padam",
+      intro: '<div class="buang-amaran"><span class="buang-ikon" aria-hidden="true">' + icon("trash") + "</span><div><strong data-no-tr>" + esc(r.no_rujukan + " · " + (r.tetuan || r.perkara || "—").slice(0, 90)) + "</strong>" +
+        '<p class="small">Rekod ini akan dibuang dari daftar. Jika ia nombor terakhir dalam sirinya, nombor yang sama akan diberi semula pada jana seterusnya. Rekod asal masih disimpan dan boleh dipulihkan oleh SUPER ADMIN jika perlu.</p></div></div>',
+      fields: [
+        { name: "sebab", label: "Sebab padam", type: "textarea", required: true, full: true, maxlength: 300 },
+        { name: "sah", label: "Saya pasti mahu memadam No. Rujukan ini", type: "confirm", required: true }
+      ],
+      onSubmit: async (d) => {
+        if (String(d.sebab || "").trim().length < 3) { toast("Sebab wajib diisi."); return; }
+        try { await LIVE.api("rujukan.buang", { ruj_id: id, sebab: d.sebab }); toast("No. Rujukan " + r.no_rujukan + " dipadam."); } catch (e) { toast(e.message); return; }
+        rjReload();
+      } });
+    const s = modal.querySelector('button[type="submit"]'); if (s) { s.classList.remove("primary"); s.classList.add("btn-bahaya"); }
+  }
+
   /** Butiran satu rekod rujukan + paut projek (SA/MG/PM). */
   function rjBuka(id) {
     const r = (RJ.list || []).find((x) => x.ruj_id === id); if (!r) return;
     const p = r.project_id && LD.program ? pjCari(r.project_id) : null;
-    openInfo({ title: r.no_rujukan, actions: RJ.bolehUbah ? btn(r.project_id ? "Tukar projek" : "Pautkan ke projek", "rj-paut", "", ' data-id="' + esc(r.ruj_id) + '"') + " " : "", body: (r.bendera ? '<p>' + rjBendera(r) + "</p>" : "") + detailList([
+    openInfo({ title: r.no_rujukan, actions: (RJ.bolehBuang ? rjButangBuang(r, true) + " " : "") + (RJ.bolehUbah ? btn(r.project_id ? "Tukar projek" : "Pautkan ke projek", "rj-paut", "", ' data-id="' + esc(r.ruj_id) + '"') + " " : ""), body: (r.bendera ? '<p>' + rjBendera(r) + "</p>" : "") + detailList([
       ["Siri", esc(RJ_SIRI[r.siri] || r.siri)], ["Tarikh", esc(isoKeHbt(r.tarikh) || r.tarikh_teks || "—")], ["Jenis", esc(r.jenis || "—")], ["Tetuan / Pelanggan", esc(r.tetuan || "—")],
       ["No. Fail DBKL", esc(r.no_fail || "—")], ["Perkara", esc(r.perkara || "—")], ["Lokasi", esc(r.lokasi || "—")], ["No. Quo.", esc(r.no_quo || "—")], ["Status (fail lama)", esc(r.status_asal || "—")],
       ["Pautan", r.pautan && /^https?:\/\//i.test(r.pautan) ? '<a href="' + esc(r.pautan) + '" target="_blank" rel="noopener noreferrer">Buka ↗</a>' : "—"],
@@ -3427,18 +3447,26 @@
   }
   /* No. Quotation terakhir + cadangan (09/12/2026): daripada senarai quotation tahun semasa. Terima 8 digit (20260038)
    * dan 9 digit (202600048); cadangan ikut bilangan digit nombor terakhir. Server tetap menolak nombor berganda. */
-  function qtNoTerakhir(kecuali) {
-    const th = TODAY.slice(0, 4);
-    return (QT.list || []).filter((x) => x.quo_id !== kecuali && /^\d{8,10}$/.test(x.no_quo) && x.no_quo.slice(0, 4) === th)
-      .reduce((m, x) => (!m || Number(x.no_quo.slice(4)) > Number(m.no_quo.slice(4)) ? x : m), null);
+  /* Mulai tahun 2027 (keputusan pemilik 14/12/2026): No. Quotation = YYYY + 4 digit + "-" + kod jenis projek
+   * (20270001-K3A). Kod ikut templat dan nombor berjalan berasingan bagi setiap kod. Tahun 2026 kekal tanpa kod. */
+  const QT_TAHUN_KOD = 2027;
+  const QT_KOD = { KAEDAH_3A: "K3A", KAEDAH_3B: "K3B", SLU_PARLIMEN: "SLU", SLU_PEMBANTAH: "SLU", COMSTRA: "CS", LAIN_LAIN: "LL" };
+  const qtKodNo = (jenis, th) => (Number(th) >= QT_TAHUN_KOD ? QT_KOD[jenis] || "LL" : "");
+  const qtNoSiri = (no) => String(no).slice(4).split("-")[0];
+  function qtNoTerakhir(kecuali, jenis) {
+    const th = TODAY.slice(0, 4), kod = qtKodNo(jenis, th);
+    const re = kod ? new RegExp("^\\d{8,10}-" + kod + "$") : /^\d{8,10}$/;
+    return (QT.list || []).filter((x) => x.quo_id !== kecuali && re.test(x.no_quo) && x.no_quo.slice(0, 4) === th)
+      .reduce((m, x) => (!m || Number(qtNoSiri(x.no_quo)) > Number(qtNoSiri(m.no_quo)) ? x : m), null);
   }
-  function qtNoCadangan() {
-    const t = qtNoTerakhir("");
+  function qtNoCadangan(jenis) {
+    const th = TODAY.slice(0, 4), kod = qtKodNo(jenis, th), t = qtNoTerakhir("", jenis);
+    if (kod) { const n = t ? qtNoSiri(t.no_quo) : "0000"; return th + String(Number(n) + 1).padStart(Math.max(4, n.length), "0") + "-" + kod; }
     return t ? t.no_quo.slice(0, 4) + String(Number(t.no_quo.slice(4)) + 1).padStart(t.no_quo.length - 4, "0") : QT.cfg.cadanganNo;
   }
   /** Medan No. Quo. dengan panduan di bawahnya: rekod lepas, pelanggan dan cadangan nombor seterusnya. */
   function qtMedanNo(e, kunci, dis) {
-    const t = kunci ? null : qtNoTerakhir(e.quo_id), c = qtNoCadangan();
+    const t = kunci ? null : qtNoTerakhir(e.quo_id, e.jenis), c = qtNoCadangan(e.jenis);
     return '<div class="field"><label for="qt-no-quo">No. Quo. / Invoice</label><input id="qt-no-quo" data-q="no_quo" value="' + esc(e.no_quo || "") + '"' + dis + (t ? ' aria-describedby="qt-no-bantu"' : "") + ">" +
       (t ? '<div class="field-help qt-no-bantu" id="qt-no-bantu"><span>Rekod lepas: ' + esc(t.no_quo) + (isoKeHbt(t.tarikh) ? " (" + esc(isoKeHbt(t.tarikh)) + ")" : "") + '</span><b data-no-tr>' + esc(t.pelanggan || "") + "</b>" +
         (e.quo_id ? "" : '<button type="button" class="link-btn" data-action="qt-no-guna" data-no="' + esc(c) + '">Guna nombor seterusnya: ' + esc(c) + "</button>") + "</div>" : "") + "</div>";
@@ -3449,7 +3477,7 @@
   function qtKosongAsas(tpl) {
     const t = JSON.parse(JSON.stringify(tpl));
     t.bahagian.forEach((b) => b.item.forEach((i) => { i.kuantiti = String(i.kuantiti); i.harga = String(i.harga); }));
-    return Object.assign(t, { quo_id: "", version: "", status: "DRAF", tarikh: TODAY, no_quo: qtNoCadangan(), no_ruj: tpl.jenis === "SLU_PARLIMEN" || tpl.jenis === "SLU_PEMBANTAH" ? "SCE/SLU/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : tpl.jenis === "KAEDAH_3A" || tpl.jenis === "KAEDAH_3B" ? "SCE/" + (tpl.jenis === "KAEDAH_3A" ? "R3A" : "R3B") + "/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : tpl.jenis === "LAIN_LAIN" ? "" : "SCE/CS/" + TODAY.slice(5, 7) + "/", pelanggan: { nama: "", alamat: "", hantarKepada: "" }, untuk: "", rujukanDbkl: "", bank: qtBankLalai(tpl.jenis) });
+    return Object.assign(t, { quo_id: "", version: "", status: "DRAF", tarikh: TODAY, no_quo: qtNoCadangan(tpl.jenis), no_ruj: tpl.jenis === "SLU_PARLIMEN" || tpl.jenis === "SLU_PEMBANTAH" ? "SCE/SLU/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : tpl.jenis === "KAEDAH_3A" || tpl.jenis === "KAEDAH_3B" ? "SCE/" + (tpl.jenis === "KAEDAH_3A" ? "R3A" : "R3B") + "/" + TODAY.slice(5, 7) + "/" + TODAY.slice(2, 4) + "/" : tpl.jenis === "LAIN_LAIN" ? "" : "SCE/CS/" + TODAY.slice(5, 7) + "/", pelanggan: { nama: "", alamat: "", hantarKepada: "" }, untuk: "", rujukanDbkl: "", bank: qtBankLalai(tpl.jenis) });
   }
   async function qtBuka(id, salin) {
     try {
@@ -3457,7 +3485,7 @@
       const q = o.quo;
       q.bahagian.forEach((b) => b.item.forEach((i) => { i.harga = i.harga_sen ? (i.harga_sen / 100).toFixed(2).replace(/\.00$/, "") : ""; }));
       ["potongan", "cukai", "lainLain"].forEach((k, n) => { const v = q.jumlah[["potongan_sen", "cukai_sen", "lain_sen"][n]]; q[k] = v ? (v / 100).toFixed(2) : ""; });
-      if (salin) Object.assign(q, { quo_id: "", version: "", status: "DRAF", no_quo: qtNoCadangan(), tarikh: TODAY });
+      if (salin) Object.assign(q, { quo_id: "", version: "", status: "DRAF", no_quo: qtNoCadangan(q.jenis), tarikh: TODAY });
       QT.edit = q; refresh(); qtSnap(); if (salin) QT.asal = "";
     } catch (e) { toast(e.message); }
   }
@@ -4200,6 +4228,7 @@
     "rj-jana"() { rjJanaBorang(null); },
     "rj-buka"(el) { rjBuka(el.dataset.id); },
     "rj-paut"(el) { rjPaut(el.dataset.id); },
+    "rj-buang"(el) { rjBuang(el.dataset.id); },
     "pj-ruj"(el) { rjJanaBorang(el.dataset.ref); },
     "qt-ruj"() { qtRujukan(); },
     "qt-bank"() { qtBankSunting(); },

@@ -3,6 +3,9 @@
  * Istilah rasmi kekal: Tetuan, JPRB, DBKL, Kaedah 3A/3B, Comm. Strategy, SLU, No. Fail. */
 window.SCE_KAMUS_EN = {
   /* ---- Quotation 09/12/2026 ---- */
+  "Padam": "Delete", "Padam No. Rujukan": "Delete reference number", "Ya, padam": "Yes, delete", "Sebab padam": "Reason for deletion", "Saya pasti mahu memadam No. Rujukan ini": "I am sure I want to delete this reference number",
+  "Rekod ini akan dibuang dari daftar. Jika ia nombor terakhir dalam sirinya, nombor yang sama akan diberi semula pada jana seterusnya. Rekod asal masih disimpan dan boleh dipulihkan oleh SUPER ADMIN jika perlu.": "This record will be removed from the register. If it is the latest number in its series, the same number will be issued again on the next generation. The original record is kept and can be restored by SUPER ADMIN if needed.",
+  "Sebab wajib diisi.": "Reason is required.",
   "Tukar gambar": "Change photo", "Sedang menyimpan… Sila tunggu.": "Saving… Please wait.", "Buka quotation": "Open quotation", "Buang quotation": "Remove quotation", "Mula sunting": "Start editing",
   "Lain-lain (MPAJ, MPS dan projek lain)": "Others (MPAJ, MPS and other projects)", "Jenis Kerja": "Type of Work", "Perkara / jenis kerja": "Subject / type of work", "Pihak berkuasa": "Authority", "No. Rujukan pihak berkuasa": "Authority ref. no.",
   "cth Pemasangan papan tanda projek": "e.g. Pemasangan papan tanda projek", "Pilih atau taip sendiri": "Choose or type your own", "Ayat pengesahan di bahagian bawah quotation:": "Acceptance sentence at the bottom of the quotation:",
@@ -260,6 +263,8 @@ window.SCE_KAMUS_EN = {
   const BULAN = { Januari: "January", Februari: "February", Mac: "March", April: "April", Mei: "May", Jun: "June", Julai: "July", Ogos: "August", September: "September", Oktober: "October", November: "November", Disember: "December" };
   const UNIT = { fail: "files", projek: "projects", dokumen: "documents", tugasan: "tasks", rekod: "records", order: "orders", akaun: "accounts", program: "programs", slip: "payslips", quotation: "quotations" };
   window.SCE_POLA_EN = [
+    [/^Padam No\. Rujukan (.+)\?$/, "Delete reference number $1?"], [/^Padam No\. Rujukan (.+)$/, "Delete reference number $1"], [/^No\. Rujukan (.+) dipadam\.$/, "Reference number $1 deleted."],
+    [/^No\. Quotation (\d{4}) mesti ikut format (.+) untuk templat ini\.$/, "Quotation numbers for $1 must follow the format $2 for this template."],
     [/^Buang quotation (.+)\?$/, "Remove quotation $1?"], [/^Buang quotation (.+)$/, "Remove quotation $1"], [/^Quotation (.+) dibuang\.$/, "Quotation $1 removed."], [/^Sunting quotation (.+)$/, "Edit quotation $1"],
     [/^(\d+) daripada (\d+) (fail|projek|dokumen|tugasan|rekod|order|program|slip|quotation)$/, (t, m, a, b, u) => a + " of " + b + " " + UNIT[u]],
     [/^daripada (\d+) projek$/, (t, m, a) => "of " + a + " projects"],
