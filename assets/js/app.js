@@ -4615,7 +4615,9 @@
     closePops();
     if (document.body.classList.contains("nav-open")) { setDrawer(false); $("#menu-btn").focus(); }
   });
-  modal.addEventListener("click", (ev) => { if (ev.target === modal) closeModal(); });
+  // Tetingkap borang ditutup hanya dengan butang pangkah (atau butang Batal/Simpan),
+  // bukan dengan klik di luar atau kekunci Escape, supaya data yang diisi tidak hilang.
+  modal.addEventListener("cancel", (ev) => ev.preventDefault());
 
   const tip = $("#tooltip");
   function placeTip(ev) {
