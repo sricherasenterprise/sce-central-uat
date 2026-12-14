@@ -4705,13 +4705,13 @@
       setTimeout(() => { if (LIVE_USER.role) { if (ST.list) stAvatarSaya(); else stLoad(); } }, 1200); // gambar profil sendiri di topbar
       $("#profile-name").textContent = nama;
       $("#profile-role").textContent = LIVE.roleLabel(LIVE_USER.role) + (LIVE_USER.jawatan ? " · " + LIVE_USER.jawatan : "");
-      $("#profile-pop").innerHTML = '<button type="button" class="pop-link" data-action="st-foto-saya">Tukar gambar</button><button type="button" class="pop-link" data-action="lt-pw">Tukar password</button>' + (LIVE_USER.role === "SUPER_ADMIN" ? '<a href="#access" class="pop-link">Pengguna & Akses</a>' : "") + '<button type="button" class="pop-link" data-live-logout>Log keluar</button>' + temaHtml() + '<p class="pop-versi">SCE CENTRAL · Percubaan · Versi ' + esc(LIVE.versi) + "</p>";
-      $(".demo-pill").textContent = "PERCUBAAN"; // 03/12/2026: ganti "DEV" (pemilik) supaya difahami pengguna
-      $(".demo-pill").title = "Versi percubaan SCE CENTRAL, bukan versi rasmi";
+      $("#profile-pop").innerHTML = '<button type="button" class="pop-link" data-action="st-foto-saya">Tukar gambar</button><button type="button" class="pop-link" data-action="lt-pw">Tukar password</button>' + (LIVE_USER.role === "SUPER_ADMIN" ? '<a href="#access" class="pop-link">Pengguna & Akses</a>' : "") + '<button type="button" class="pop-link" data-live-logout>Log keluar</button>' + temaHtml() + '<p class="pop-versi">SCE CENTRAL · Versi ' + esc(LIVE.versi) + "</p>";
+      // 14/12/2026 (pemilik): label PERCUBAAN dibuang, sistem digunakan sepenuhnya. Label hanya dipapar untuk UJIAN (localhost).
+      $(".demo-pill").hidden = !LIVE.ujian;
       if (LIVE.ujian) { $(".demo-pill").textContent = "UJIAN"; $(".demo-pill").title = "Persekitaran UJIAN: data rekaan, bukan data sebenar"; $(".demo-pill").classList.add("pill-ujian"); } // Fasa 0.8, localhost sahaja
-      // Bar kuning hanya untuk mod pratonton (?demo=1). Label PERCUBAAN di topbar sudah memadai.
+      // Bar kuning hanya untuk mod pratonton (?demo=1).
       $(".demo-bar").hidden = true;
-      $("#sidebar-foot").innerHTML = "SCE CENTRAL · " + (LIVE.ujian ? "UJIAN" : "Percubaan") + "<br>Versi " + esc(LIVE.versi);
+      $("#sidebar-foot").innerHTML = "SCE CENTRAL" + (LIVE.ujian ? " · UJIAN" : "") + "<br>Versi " + esc(LIVE.versi);
       return;
     }
     $("#profile-avatar").textContent = me.charAt(0);

@@ -11,11 +11,11 @@
   "use strict";
 
   // Versi aplikasi yang dipaparkan kepada pengguna. Naikkan bersama ?v= dalam index.html setiap kali dikemas kini.
-  const VERSI = "2026.12.14-2";
+  const VERSI = "2026.12.14-3";
   const API_URL_RASMI = "https://script.google.com/macros/s/AKfycbxYxl2vb0bc1gCQ0RqsyOXHvydXcmQy8m59bfqpyAXkWXQTFpM9Z_zLDGkE5IyLjhag/exec";
   // Persekitaran UJIAN (03/12/2026, Fasa 0.8): backend "SCE CENTRAL - UJIAN" dengan data rekaan. HANYA di komputer
   // pembangun (localhost): buka ?env=ujian untuk guna UJIAN, ?env=rasmi untuk kembali. Laman awam sentiasa guna rasmi.
-  const API_URL_UJIAN = "";
+  const API_URL_UJIAN = "https://script.google.com/macros/s/AKfycbyDP1rHCn8ETEbZKbo-YK6XRPi9RGU5WeIMSt5P51dVjq-PQiN2g00QorkVLDAhN4a4/exec";
   const TEMPATAN = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   let envPilih = "";
   try {
@@ -90,9 +90,9 @@
     box.className = "login-screen";
     box.innerHTML =
       '<form class="login-card" novalidate>' +
-        '<div class="login-brand"><span class="brand-mark" aria-hidden="true">SCE</span><div><strong>SCE CENTRAL</strong><small>Sri Cheras Enterprise · Percubaan</small></div></div>' +
+        '<div class="login-brand"><span class="brand-mark" aria-hidden="true">SCE</span><div><strong>SCE CENTRAL</strong><small>Sri Cheras Enterprise</small></div></div>' +
         '<h1>Log masuk</h1>' +
-        '<p class="login-note">Versi percubaan SCE CENTRAL. Data Program dibaca daripada rekod syarikat secara baca sahaja.</p>' +
+        '<p class="login-note">Sistem kerja Sri Cheras Enterprise. Data Program dibaca daripada rekod syarikat secara baca sahaja.</p>' +
         '<div class="login-msg" role="alert" hidden></div>' +
         '<div class="field"><label for="login-emel">Emel</label><input id="login-emel" type="email" autocomplete="username" required maxlength="254"></div>' +
         '<div class="field"><label for="login-pw">Password</label><input id="login-pw" type="password" autocomplete="current-password" required maxlength="200"></div>' +

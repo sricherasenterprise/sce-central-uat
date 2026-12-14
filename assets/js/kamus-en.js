@@ -6,6 +6,7 @@ window.SCE_KAMUS_EN = {
   "Padam": "Delete", "Padam No. Rujukan": "Delete reference number", "Ya, padam": "Yes, delete", "Sebab padam": "Reason for deletion", "Saya pasti mahu memadam No. Rujukan ini": "I am sure I want to delete this reference number",
   "Rekod ini akan dibuang dari daftar. Jika ia nombor terakhir dalam sirinya, nombor yang sama akan diberi semula pada jana seterusnya. Rekod asal masih disimpan dan boleh dipulihkan oleh SUPER ADMIN jika perlu.": "This record will be removed from the register. If it is the latest number in its series, the same number will be issued again on the next generation. The original record is kept and can be restored by SUPER ADMIN if needed.",
   "Sebab wajib diisi.": "Reason is required.",
+  "Sistem kerja Sri Cheras Enterprise. Data Program dibaca daripada rekod syarikat secara baca sahaja.": "Sri Cheras Enterprise work system. Program data is read from company records (read-only).",
   "Tukar gambar": "Change photo", "Sedang menyimpan… Sila tunggu.": "Saving… Please wait.", "Buka quotation": "Open quotation", "Buang quotation": "Remove quotation", "Mula sunting": "Start editing",
   "Lain-lain (MPAJ, MPS dan projek lain)": "Others (MPAJ, MPS and other projects)", "Jenis Kerja": "Type of Work", "Perkara / jenis kerja": "Subject / type of work", "Pihak berkuasa": "Authority", "No. Rujukan pihak berkuasa": "Authority ref. no.",
   "cth Pemasangan papan tanda projek": "e.g. Pemasangan papan tanda projek", "Pilih atau taip sendiri": "Choose or type your own", "Ayat pengesahan di bahagian bawah quotation:": "Acceptance sentence at the bottom of the quotation:",
@@ -309,6 +310,6 @@ window.SCE_KAMUS_EN = {
     [/^Lewat (\d+) hari · (.*)$/, "Overdue $1 days · $2"], [/^Laporan belum ada: (.+)$/, "Report missing: $1"], [/^Pemasangan signboard: (.+)$/, "Signboard installation: $1"], [/^(\d+) projek, 6 terkini dipapar$/, "$1 projects, latest 6 shown"],
     [/^(.+) · Event (\S+)$/, (t, m, a, b) => t(a) + " · Event " + b], [/^(Hari ini|Esok|Dalam (\d+) hari) · (.+)$/, (t, m, a, n, b) => (n ? "In " + n + " days" : t(a)) + " · " + b],
     [/^(\d+) daripada (\d+) tugasan selesai$/, "$1 of $2 tasks complete"], [/^(.+?) · (.+?) · PM: (.+)$/, (t, m, a, b, c) => t(a) + " · " + t(b) + " · PM: " + c], [/^(.+?) · PM: (.+)$/, (t, m, a, b) => t(a) + " · PM: " + b], [/^(\d+) daripada (\d+) selesai$/, "$1 of $2 complete"], [/^Lihat profil (.+)$/, "View profile $1"], [/^(\S+) · Tarikh akhir (.+)$/, "$1 · Due $2"],
-    [/^Versi (\S+)$/, "Version $1"], [/^SCE CENTRAL DEV · Versi (\S+)$/, "SCE CENTRAL DEV · Version $1"], [/^SCE CENTRAL · Percubaan · Versi (\S+)$/, "SCE CENTRAL · Trial · Version $1"]
+    [/^Versi (\S+)$/, "Version $1"], [/^SCE CENTRAL DEV · Versi (\S+)$/, "SCE CENTRAL DEV · Version $1"], [/^SCE CENTRAL · Percubaan · Versi (\S+)$/, "SCE CENTRAL · Trial · Version $1"], [/^SCE CENTRAL · Versi (\S+)$/, "SCE CENTRAL · Version $1"]
   ];
 })();
