@@ -1442,7 +1442,7 @@
   }
   /** Muat semula senarai fail tanpa mengosongkan paparan, kemudian jalankan `lepas`. */
   function sbSegar(lepas) {
-    LIVE.api("ops.signboard.list").then((o) => { LD.order = o.order; LD.sbPadam = !!o.bolehPadam; LD.at.order = o.dikemasKini; if (currentRoute() === "dbkl") refresh(); if (lepas) lepas(); })
+    LIVE.api("ops.signboard.list").then((o) => { LD.order = o.order; LD.sbPadam = !!o.bolehPadam; LD.at.order = o.dikemasKini; if (["dbkl", "operations"].includes(currentRoute())) refresh(); if (lepas) lepas(); })
       .catch((e) => toast(e.message || "Gagal memuat semula."));
   }
   function viewDbklLive() {
@@ -1463,7 +1463,7 @@
         { h: "Kaedah", r: (o) => esc(o.kaedah || "—") },
         { h: "Kelengkapan", r: (o) => sbTanda(o) },
         { h: "Status", r: (o) => sbBadge(o) }
-      ], all, empty(LD.order.length ? "Tiada fail sepadan." : "Belum ada fail signboard. Klik + Fail Signboard untuk mula.")) + "</section>";
+      ].concat(LD.sbPadam ? [{ h: "", r: (o) => '<button type="button" class="btn btn-bahaya small" data-action="sb-padam" data-id="' + esc(o.id) + '" aria-label="Buang fail ' + esc(o.id) + '" title="Buang fail signboard">' + icon("trash") + "</button>" }] : []), all, empty(LD.order.length ? "Tiada fail sepadan." : "Belum ada fail signboard. Klik + Fail Signboard untuk mula.")) + "</section>";
   }
   function openLiveOrder(id) {
     const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
@@ -1521,7 +1521,7 @@
     openForm({ live: true, liveNota: "Fail ditanda DIPADAM dan disorok. Gambar dan dokumen dalam Drive tidak dibuang.", title: "Padam " + o.id + "?", submit: "Padam", fields: [
       { name: "sebab", label: "Sebab (pilihan)", full: true, maxlength: 300 },
       { name: "sah", label: "Saya pasti mahu padam fail " + o.id + " (" + (o.tetuan || "") + ").", type: "confirm", required: true }
-    ], onSubmit: (v) => LIVE.api("signboard.padam", { sb_id: o.id, sebab: v.sebab || "" }).then(() => { toast("Fail " + o.id + " dipadam."); sbSegar(); }) });
+    ], onSubmit: (v) => LIVE.api("signboard.padam", { sb_id: o.id, sebab: v.sebab || "" }).then(() => { toast("Fail " + o.id + " dipadam."); LD.order = (LD.order || []).filter((y) => y.id !== o.id); if (["dbkl", "operations"].includes(currentRoute())) refresh(); sbSegar(); }) });
   }
   /* ========== Penjana Gambar Signboard (PPTX + PDF), 26/11/2026 ========== */
   /* Ikut template pemilik "GAMBAR <tarikh>.pptx": setiap gambar tapak = 2 halaman (penuh; potongan papan tanda + gambar kecil),
