@@ -1181,3 +1181,20 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
 .quo-cs .q3-item tr.cs-tajuk td { padding-top: 12px; } .quo-cs .cs-terma .q3-baris { margin-top: 2px; }
 @media print { #print-area .quo-cs .cs-tajuk { break-after: avoid; } #print-area .quo-cs * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .quo:not(.q3b).quo-cs .q3-item .lu-acara tr td { border: 0 !important; padding: 1px 10px 1px 0 !important; width: auto; } .quo:not(.q3b).quo-cs .quo-nama small { font-weight: 700; text-shadow: 1px 1px 2px rgba(0, 0, 0, .3); }
+
+/* Penjana Gambar Signboard (15/12/2026): kawalan di kiri, pratonton di kanan; susun semula gambar */
+.modal.modal-gsb { width: min(1200px, 97vw); }
+.gsb-grid { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 16px; align-items: start; }
+.gsb-kiri { position: sticky; top: 0; max-height: calc(100vh - 220px); overflow-y: auto; padding-right: 4px; }
+.gsb-grid .gsb-pratonton { padding: 12px; max-height: calc(100vh - 220px); overflow-y: auto; }
+.gsb-kawal { cursor: grab; background: var(--surface); }
+.gsb-kawal.diseret { opacity: .5; }
+.gsb-kawal.sasar { outline: 2px dashed var(--teal); outline-offset: 2px; }
+.gsb-kawal-isi { flex: 1; min-width: 0; }
+.gsb-pegang { color: var(--muted); font-weight: 700; letter-spacing: -2px; flex: none; user-select: none; }
+.gsb-susun { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.gsb-susun .btn { min-width: 34px; padding: 2px 8px; }
+@media (max-width: 760px) {
+  .gsb-grid { grid-template-columns: 1fr; }
+  .gsb-kiri, .gsb-grid .gsb-pratonton { position: static; max-height: none; }
+}

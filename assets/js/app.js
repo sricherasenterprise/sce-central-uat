@@ -1632,24 +1632,46 @@
   }
   function gsbNamaFail() {
     const o = (LD.order || []).find((x) => x.id === GSB.id) || {};
-    const t = (GSB.gambar.find((g) => g.pilih && g.tarikh) || {}).tarikh || o.tarikhPasang || TODAY;
+    const t = GSB.gambar.filter((g) => g.pilih && g.tarikh).map((g) => g.tarikh).sort()[0] || o.tarikhPasang || TODAY; // tarikh terawal, tidak berubah bila susunan ditukar
     return "GAMBAR " + isoKeHbt(t).replace(/\//g, ".") + " " + gsbTetuan(o);
+  }
+  /* 15/12/2026 (pemilik): kawalan di kiri, pratonton di kanan (tidak perlu skrol ke bawah); susunan gambar boleh ditukar
+   * dengan butang ↑ ↓ atau seret. Susunan hanya untuk penjanaan ini (gambar dalam fail tidak berubah). */
+  function gsbKawalanHtml() {
+    const n = GSB.gambar.length;
+    return GSB.gambar.map((g, i) => '<div class="gsb-kawal" draggable="true" data-gsb-seret="' + i + '"><span class="gsb-pegang" aria-hidden="true" title="Seret untuk susun">⋮⋮</span><img alt="" src="' + g.img.src + '"><div class="gsb-kawal-isi"><label class="check-row"><input type="checkbox" data-gsb-pilih="' + i + '"' + (g.pilih ? " checked" : "") + "> Gambar " + (i + 1) + (g.tarikh ? " · " + esc(fmtDate(g.tarikh)) : "") + "</label>" +
+      '<label class="small">Potongan papan tanda (halaman 2): <input type="range" min="0" max="100" step="1" value="' + Math.round(g.potong * 100) + '" data-gsb-potong="' + i + '"></label></div>' +
+      '<div class="gsb-susun"><button type="button" class="btn small" data-gsb-alih="' + i + '" data-arah="-1" aria-label="Naikkan Gambar ' + (i + 1) + '" title="Naikkan"' + (i === 0 ? " disabled" : "") + ">↑</button>" +
+      '<button type="button" class="btn small" data-gsb-alih="' + i + '" data-arah="1" aria-label="Turunkan Gambar ' + (i + 1) + '" title="Turunkan"' + (i === n - 1 ? " disabled" : "") + ">↓</button></div></div>").join("");
   }
   function gsbPratonton() {
     const o = (LD.order || []).find((x) => x.id === GSB.id) || {};
-    const kawalan = GSB.gambar.map((g, i) => '<div class="gsb-kawal"><img alt="" src="' + g.img.src + '"><div><label class="check-row"><input type="checkbox" data-gsb-pilih="' + i + '"' + (g.pilih ? " checked" : "") + "> Gambar " + (i + 1) + (g.tarikh ? " · " + esc(fmtDate(g.tarikh)) : "") + "</label>" +
-      '<label class="small">Potongan papan tanda (halaman 2): <input type="range" min="0" max="100" step="1" value="' + Math.round(g.potong * 100) + '" data-gsb-potong="' + i + '"></label></div></div>').join("");
     const hal = gsbHalaman();
     openInfo({ title: "Gambar Signboard · " + gsbTetuan(o), body:
-      (GSB.gambar.length ? '<div class="gsb-kawalan">' + kawalan + "</div>" : note("Belum ada gambar tapak dalam fail ini. Tambah gambar dahulu.")) +
+      '<div class="gsb-grid"><div class="gsb-kiri">' +
+      (GSB.gambar.length ? '<p class="small muted">Tanda gambar yang mahu dimasukkan. Tekan ↑ ↓ atau seret ⋮⋮ untuk tukar susunan.</p><div class="gsb-kawalan" id="gsb-kawalan">' + gsbKawalanHtml() + "</div>" : note("Belum ada gambar tapak dalam fail ini. Tambah gambar dahulu.")) +
       (GSB.webRalat ? note(GSB.webRalat) : "") +
-      '<div class="slip-pratonton gsb-pratonton" id="gsb-pratonton">' + hal.map(gsbHalHtml).join("") + "</div>" +
-      note("PPTX untuk disunting dalam PowerPoint; PDF (Cetak → Save as PDF) jika format PowerPoint lari. Nama fail cadangan: " + gsbNamaFail()),
+      note("PPTX untuk disunting dalam PowerPoint; PDF (Cetak → Save as PDF) jika format PowerPoint lari. Nama fail cadangan: " + gsbNamaFail()) +
+      '</div><div class="slip-pratonton gsb-pratonton" id="gsb-pratonton">' + hal.map(gsbHalHtml).join("") + "</div></div>",
       actions: btn("Muat turun PPTX", "gsb-pptx", "", hal.length ? "" : " disabled") + " " + btn("Cetak / Simpan PDF", "gsb-cetak", "primary", hal.length ? "" : " disabled") });
-    modal.classList.add("modal-slip"); setTimeout(() => modal.addEventListener("close", () => modal.classList.remove("modal-slip"), { once: true }), 0);
+    modal.classList.add("modal-slip", "modal-gsb"); setTimeout(() => modal.addEventListener("close", () => modal.classList.remove("modal-slip", "modal-gsb"), { once: true }), 0);
     const kemas = () => { const p = document.getElementById("gsb-pratonton"); if (p) p.innerHTML = gsbHalaman().map(gsbHalHtml).join(""); };
-    modal.querySelectorAll("[data-gsb-pilih]").forEach((c) => c.addEventListener("change", () => { GSB.gambar[+c.dataset.gsbPilih].pilih = c.checked; kemas(); }));
-    modal.querySelectorAll("[data-gsb-potong]").forEach((r) => r.addEventListener("input", () => { GSB.gambar[+r.dataset.gsbPotong].potong = r.value / 100; kemas(); }));
+    const kotak = document.getElementById("gsb-kawalan");
+    if (!kotak) return;
+    const alih = (dari, ke) => {
+      if (ke < 0 || ke >= GSB.gambar.length || dari === ke) return;
+      const [x] = GSB.gambar.splice(dari, 1); GSB.gambar.splice(ke, 0, x);
+      kotak.innerHTML = gsbKawalanHtml(); kemas();
+      const b = kotak.querySelector('[data-gsb-seret="' + ke + '"]'); if (b) b.scrollIntoView({ block: "nearest" });
+    };
+    kotak.addEventListener("change", (ev) => { const c = ev.target.closest("[data-gsb-pilih]"); if (c) { GSB.gambar[+c.dataset.gsbPilih].pilih = c.checked; kemas(); } });
+    kotak.addEventListener("input", (ev) => { const r = ev.target.closest("[data-gsb-potong]"); if (r) { GSB.gambar[+r.dataset.gsbPotong].potong = r.value / 100; kemas(); } });
+    kotak.addEventListener("click", (ev) => { const b = ev.target.closest("[data-gsb-alih]"); if (b) { const i = +b.dataset.gsbAlih; alih(i, i + Number(b.dataset.arah)); } });
+    let seret = -1;
+    kotak.addEventListener("dragstart", (ev) => { const k = ev.target.closest && ev.target.closest("[data-gsb-seret]"); if (!k || ev.target.matches("input")) { ev.preventDefault(); return; } seret = +k.dataset.gsbSeret; k.classList.add("diseret"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", String(seret)); });
+    kotak.addEventListener("dragover", (ev) => { if (seret < 0) return; ev.preventDefault(); kotak.querySelectorAll(".sasar").forEach((x) => x.classList.remove("sasar")); const k = ev.target.closest("[data-gsb-seret]"); if (k) k.classList.add("sasar"); });
+    kotak.addEventListener("drop", (ev) => { if (seret < 0) return; ev.preventDefault(); const k = ev.target.closest("[data-gsb-seret]"); const dari = seret; seret = -1; if (k) alih(dari, +k.dataset.gsbSeret); });
+    kotak.addEventListener("dragend", () => { seret = -1; kotak.querySelectorAll(".diseret,.sasar").forEach((x) => x.classList.remove("diseret", "sasar")); });
   }
   async function gsbPptx() {
     const hal = gsbHalaman(); if (!hal.length) { toast("Tiada halaman untuk dijana."); return; }
@@ -1699,7 +1721,7 @@
       r.onerror = () => gagal(new Error("Gagal membaca fail."));
       r.onload = () => {
         const img = new Image();
-        img.onerror = () => gagal(new Error("Fail bukan gambar yang boleh dibaca."));
+        img.onerror = () => gagal(new Error(/\.(heic|heif)$/i.test(failGambar.name || "") || /hei[cf]/i.test(failGambar.type || "") ? "Fail HEIC (gambar iPhone) tidak dapat dibaca di komputer ini. Muat naik terus dari iPhone (iPhone menukarnya ke JPG secara automatik), atau tukar ke JPG dahulu." : "Fail bukan gambar yang boleh dibaca."));
         img.onload = () => {
           const sk = Math.min(1, maks / Math.max(img.width, img.height));
           const c = document.createElement("canvas"); c.width = Math.round(img.width * sk); c.height = Math.round(img.height * sk);
