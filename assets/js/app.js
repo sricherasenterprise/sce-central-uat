@@ -1460,6 +1460,7 @@
           const o = LD.order.find((x) => x.id === id); if (!o || !kotak.isConnected) return;
           kotak.innerHTML = sbAkhbarHtml(o);
           const t = modal.querySelector(".sb-tanda-baris"); if (t) t.outerHTML = sbTanda(o, true);
+          const s = document.getElementById("sb-status"); if (s) s.innerHTML = sbBadge(o);
         }).catch(() => { c.disabled = false; });
       }).catch((e) => { c.checked = !siap; c.disabled = false; toast(e.message || "Gagal menyimpan tanda."); })
         .finally(() => kotak.removeAttribute("aria-busy"));
@@ -1495,7 +1496,7 @@
     if (!LD.program && !LD.err.program) liveLoad("program"); // perlu untuk pautan dokumen ke projek
     const butangDok = (kat, label) => btn(label, "sb-dok", "small", ' data-id="' + esc(o.id) + '" data-kat="' + esc(kat) + '"');
     openInfo({ title: o.id + " · " + (o.tetuan || ""), body: detailList([["Tetuan", esc(o.tetuan || "—")], ["No. Rujukan JPRB", esc(o.rujukanJprb || "—")], ["Kaedah", esc(o.kaedah || "—")],
-        ["Tarikh pasang", esc(o.tarikhOrder || "—")], ["Lokasi", esc(o.lokasi || "—")], ["Status", sbBadge(o)], ["Kelengkapan", sbTanda(o, true)], ["Didaftar oleh", esc(o.staf || "—")]]) +
+        ["Tarikh pasang", esc(o.tarikhOrder || "—")], ["Lokasi", esc(o.lokasi || "—")], ["Status", '<span id="sb-status">' + sbBadge(o) + "</span>"], ["Kelengkapan", sbTanda(o, true)], ["Didaftar oleh", esc(o.staf || "—")]]) +
       (o.tajuk ? '<p class="sub-head" style="margin-top:12px">Tajuk projek</p><p class="small" style="white-space:pre-line">' + esc(o.tajuk) + "</p>" : "") +
       (o.catatan ? '<p class="sub-head" style="margin-top:12px">Catatan</p><p class="small" style="white-space:pre-line">' + esc(o.catatan) + "</p>" : "") +
       '<p class="small" style="margin-top:12px">' + btn("Sunting", "sb-borang", "", ' data-id="' + esc(o.id) + '"') + " " + btn("Buka projek (tugasan)", "sb-projek", "", ' data-ref="' + esc(sbRef(o)) + '"') +
@@ -1529,12 +1530,11 @@
   }
   function sbBorang(id, selepas) {
     const o = id ? (LD.order || []).find((x) => x.id === id) : null;
-    openForm({ live: true, liveNota: "Disimpan dalam SCE CENTRAL. Rekod syarikat (Sheet) tidak diubah.", title: o ? "Sunting " + o.id : "Fail Signboard Baharu", submit: o ? "Simpan" : "Cipta fail", fields: [
+    openForm({ live: true, liveNota: "Disimpan dalam SCE CENTRAL. Status automatik: Selesai apabila Gambar, Laman Web dan Akhbar lengkap (3B tanpa Akhbar), selainnya Aktif.", title: o ? "Sunting " + o.id : "Fail Signboard Baharu", submit: o ? "Simpan" : "Cipta fail", fields: [
       { name: "tetuan", label: "Tetuan", required: true, full: true, maxlength: 150, value: o ? o.tetuan : "" },
       { name: "kaedah", label: "Kaedah", type: "select", required: true, options: [["3A", "Kaedah 3A (signboard + akhbar)"], ["3B", "Kaedah 3B (signboard sahaja)"]], value: o ? o.kaedah : "3A" },
       { name: "jprb", label: "No. Rujukan JPRB (contoh 5327/2026)", maxlength: 60, value: o ? o.rujukanJprb : "" },
       { name: "tarikh_pasang", label: "Tarikh pasang", type: "date", value: o ? o.tarikhPasang : "" },
-      { name: "status", label: "Status", type: "select", options: [["AKTIF", "Aktif"], ["SELESAI", "Selesai"]], value: o ? o.status : "AKTIF" },
       { name: "lokasi", label: "Lokasi", full: true, maxlength: 200, value: o ? o.lokasi : "" },
       { name: "tajuk", label: "Tajuk projek (cadangan pembangunan)", type: "textarea", full: true, maxlength: 2000, value: o ? o.tajuk : "" },
       { name: "catatan", label: "Catatan", type: "textarea", full: true, maxlength: 1000, value: o ? o.catatan : "" }
@@ -1598,6 +1598,7 @@
         } catch (e) { toast("PDF: " + e.message); }
       }
       if (ok) toast(ok + " gambar disimpan dalam " + id + ".");
+      sbSegar();
       gsbSedia(id);
     } });
     const inp = modal.querySelector("[name=gambar]");
@@ -2511,7 +2512,7 @@
         if (fail) toast("Memuat naik " + fail.name + "…");
         try { const o = await LIVE.api("docs.save", isi); toast((ada ? "Dikemas kini: " : "Disimpan: ") + o.doc_id); } catch (e) { toast(e.message); }
         dkReload();
-        if (typeof selepas === "function") selepas();
+        if (typeof selepas === "function") selepas(); else if (LD.order) sbSegar(); // status signboard ikut dokumen
       } });
     const u = modal.querySelector("[name=url]"), help = u && u.closest(".field").querySelector(".field-help");
     if (u && help) u.addEventListener("input", () => { help.textContent = dkPetunjuk(u.value); });
@@ -2596,7 +2597,7 @@
         if (String(v.sebab || "").length < 5) { toast("Sebab wajib (min 5 aksara)."); return; }
         if (dkDemo()) { d.tersembunyi = !papar; toast("Dikemas kini (pratonton)."); refresh(); return; }
         try { await LIVE.api("docs.hide", { doc_id: id, sebab: v.sebab, papar: !!papar }); toast("Dikemas kini."); } catch (e) { toast(e.message); }
-        dkReload();
+        dkReload(); if (LD.order) sbSegar();
       } });
   }
 
@@ -4314,7 +4315,7 @@
     "foto-sorok"(el) {
       const papar = !!el.dataset.papar, ord = el.dataset.order, id = el.dataset.id;
       openForm({ live: true, title: (papar ? "Papar semula " : "Sorok ") + id, submit: papar ? "Papar" : "Sorok", fields: [{ name: "sebab", label: "Sebab", type: "textarea", required: true, full: true, maxlength: 200 }],
-        onSubmit: async (d) => { try { await LIVE.api("foto.hide", { foto_id: id, sebab: d.sebab, papar: papar }); toast("Dikemas kini."); } catch (e) { toast(e.message); } openLiveOrder(ord); } });
+        onSubmit: async (d) => { try { await LIVE.api("foto.hide", { foto_id: id, sebab: d.sebab, papar: papar }); toast("Dikemas kini."); } catch (e) { toast(e.message); } sbSegar(() => openLiveOrder(ord)); } });
     },
     "gj-reload"() { gjReload(); },
     "gj-pekerja"(el) { gjPekerjaForm(el.dataset.id || ""); },

@@ -135,6 +135,7 @@ window.SCE_KAMUS_EN = {
   "Jana Gambar Signboard": "Generate Signboard Photos", "Keratan Akhbar": "Newspaper Clippings", "+ Fail Signboard": "+ Signboard File", "Cari Tetuan, JPRB, tajuk": "Search Tetuan, JPRB, title",
   "Fail Signboard": "Signboard Files", "Tarikh pasang": "Installation date", "Kelengkapan": "Completeness", "Didaftar oleh": "Registered by",
   "Buka projek (tugasan)": "Open project (tasks)", "Padam fail": "Delete file", "Buang fail signboard": "Delete signboard file",
+  "Disimpan dalam SCE CENTRAL. Status automatik: Selesai apabila Gambar, Laman Web dan Akhbar lengkap (3B tanpa Akhbar), selainnya Aktif.": "Saved in SCE CENTRAL. Automatic status: Completed when Photos, Website and Newspaper are complete (3B without Newspaper), otherwise Active.",
   "Keratan akhbar selesai (tanpa muat naik PDF)": "Newspaper clipping done (without PDF upload)", "Tanda jika keratan sudah ada tetapi tidak perlu diimbas. Tanda ini melengkapkan bahagian Akhbar sahaja.": "Tick if the clipping exists but does not need scanning. This completes the Newspaper part only.",
   "Keratan akhbar ditanda selesai.": "Newspaper clipping marked as done.", "Tanda keratan akhbar dibatalkan.": "Newspaper clipping mark removed.", "Akhbar: ditanda selesai": "Newspaper: marked as done", "Gagal menyimpan tanda.": "Failed to save the mark.", "Dokumen (PDF)": "Documents (PDF)", "+ PDF Laman Web DBKL": "+ DBKL Website PDF",
   "+ PDF Keratan Akhbar": "+ Newspaper Clipping PDF", "Gambar Signboard": "Signboard Photos", "Jana Gambar (PPTX / PDF)": "Generate Photos (PPTX / PDF)",
