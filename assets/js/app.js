@@ -1436,9 +1436,34 @@
   /** Tiga penanda kelengkapan. ok = ada, kosong = belum, na = tidak perlu (3B: akhbar). */
   function sbTanda(o, panjang) {
     const l = o.lengkap; if (!l) return '<span class="muted small">—</span>';
-    const t = (nama, n) => '<span class="sb-tanda ' + (n === null ? "na" : n > 0 ? "ok" : "belum") + '" title="' + esc(nama + ": " + (n === null ? "tidak perlu (3B)" : n > 0 ? n + " ada" : "belum ada")) + '">' +
+    const t = (nama, n, ditanda) => '<span class="sb-tanda ' + (n === null ? "na" : n > 0 ? "ok" : "belum") + '" title="' + esc(nama + ": " + (n === null ? "tidak perlu (3B)" : ditanda ? "ditanda selesai" : n > 0 ? n + " ada" : "belum ada")) + '">' +
       (n === null ? "–" : n > 0 ? "✓" : "○") + " " + esc(panjang ? nama : nama.split(" ")[0]) + "</span>";
-    return '<span class="sb-tanda-baris">' + t("Gambar", l.gambar) + t("Laman Web", l.lamanWeb) + t("Akhbar", l.akhbar) + "</span>";
+    return '<span class="sb-tanda-baris">' + t("Gambar", l.gambar) + t("Laman Web", l.lamanWeb) + t("Akhbar", l.akhbar, o.akhbarTanda) + "</span>";
+  }
+  /** 15/12/2026 (pemilik): 3A boleh tanda keratan akhbar selesai tanpa scan / muat naik PDF. Hanya jika backend menyokong (akhbarTanda). */
+  function sbAkhbarHtml(o) {
+    if (o.kaedah === "3B" || o.akhbarTanda === undefined) return "";
+    const k = o.akhbarTanda;
+    return '<label class="check-row"><input type="checkbox" id="sb-akhbar-cek"' + (k ? " checked" : "") + "> Keratan akhbar selesai (tanpa muat naik PDF)</label>" +
+      '<p class="small muted">' + (k ? "Ditanda oleh " + esc(k.oleh || "—") + (k.pada ? " · " + esc(fmtDate(new Date(k.pada).toLocaleDateString("en-CA"))) : "") : "Tanda jika keratan sudah ada tetapi tidak perlu diimbas. Tanda ini melengkapkan bahagian Akhbar sahaja.") + "</p>";
+  }
+  function sbAkhbarSedia(id) {
+    const kotak = document.getElementById("sb-akhbar"); if (!kotak) return;
+    kotak.addEventListener("change", (ev) => {
+      const c = ev.target; if (c.id !== "sb-akhbar-cek") return;
+      const siap = c.checked; c.disabled = true; kotak.setAttribute("aria-busy", "true");
+      LIVE.api("signboard.akhbar", { sb_id: id, siap: siap }).then(() => {
+        toast(siap ? "Keratan akhbar ditanda selesai." : "Tanda keratan akhbar dibatalkan.");
+        return LIVE.api("ops.signboard.list").then((r) => {
+          LD.order = r.order; LD.sbPadam = !!r.bolehPadam; LD.at.order = r.dikemasKini;
+          if (["dbkl", "operations"].includes(currentRoute())) refresh();
+          const o = LD.order.find((x) => x.id === id); if (!o || !kotak.isConnected) return;
+          kotak.innerHTML = sbAkhbarHtml(o);
+          const t = modal.querySelector(".sb-tanda-baris"); if (t) t.outerHTML = sbTanda(o, true);
+        }).catch(() => { c.disabled = false; });
+      }).catch((e) => { c.checked = !siap; c.disabled = false; toast(e.message || "Gagal menyimpan tanda."); })
+        .finally(() => kotak.removeAttribute("aria-busy"));
+    });
   }
   /** Muat semula senarai fail tanpa mengosongkan paparan, kemudian jalankan `lepas`. */
   function sbSegar(lepas) {
@@ -1477,11 +1502,12 @@
       (LD.sbPadam ? " " + btn("Padam fail", "sb-padam", "danger", ' data-id="' + esc(o.id) + '"') : "") + "</p>" +
       '<h3 class="sub-head" style="margin-top:16px">Dokumen (PDF)</h3><div id="sb-dok" data-ref="' + esc(sbRef(o)) + '"><p class="small muted" role="status">Memuatkan dokumen…</p></div>' +
       '<p class="small" style="margin-top:8px">' + butangDok("Signboard Laman Web", "+ PDF Laman Web DBKL") + (o.kaedah === "3B" ? "" : " " + butangDok("Keratan Akhbar", "+ PDF Keratan Akhbar")) + "</p>" +
+      '<div id="sb-akhbar">' + sbAkhbarHtml(o) + "</div>" +
       '<h3 class="sub-head" style="margin-top:16px">Gambar Signboard</h3><div id="galeri-foto" data-order="' + esc(o.id) + '"><p class="small muted" role="status">Memuatkan gambar…</p></div>',
       actions: btn("Jana Gambar (PPTX / PDF)", "sb-laporan", "", ' data-id="' + esc(o.id) + '"') + " " + (o.kaedah === "3B" ? "" : btn("Keratan Akhbar", "akh-borang", "", ' data-tetuan="' + esc(o.tetuan || "") + '" data-jprb="' + esc(o.rujukanJprb || "") + '" data-tarikh="' + esc(o.tarikhPasang || "") + '"') + " ") +
         btn("+ Tambah Gambar", "foto-tambah", "primary", ' data-id="' + esc(o.id) + '"') });
     fotoMuat(o.id);
-    sbDokMuat(sbRef(o));
+    sbDokMuat(sbRef(o)); sbAkhbarSedia(o.id);
   }
   /** Senarai dokumen fail (Documents, rujukan PROJEK = ORD-<id>). Tunggu DK.list jika belum dimuat. */
   function sbDokMuat(ref, cubaan) {

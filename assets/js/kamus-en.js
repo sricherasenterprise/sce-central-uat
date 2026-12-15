@@ -134,7 +134,9 @@ window.SCE_KAMUS_EN = {
   "Satu fail untuk setiap signboard: gambar, PDF laman web DBKL dan keratan akhbar di satu tempat.": "One file per signboard: photos, DBKL website PDF and newspaper clippings in one place.",
   "Jana Gambar Signboard": "Generate Signboard Photos", "Keratan Akhbar": "Newspaper Clippings", "+ Fail Signboard": "+ Signboard File", "Cari Tetuan, JPRB, tajuk": "Search Tetuan, JPRB, title",
   "Fail Signboard": "Signboard Files", "Tarikh pasang": "Installation date", "Kelengkapan": "Completeness", "Didaftar oleh": "Registered by",
-  "Buka projek (tugasan)": "Open project (tasks)", "Padam fail": "Delete file", "Buang fail signboard": "Delete signboard file", "Dokumen (PDF)": "Documents (PDF)", "+ PDF Laman Web DBKL": "+ DBKL Website PDF",
+  "Buka projek (tugasan)": "Open project (tasks)", "Padam fail": "Delete file", "Buang fail signboard": "Delete signboard file",
+  "Keratan akhbar selesai (tanpa muat naik PDF)": "Newspaper clipping done (without PDF upload)", "Tanda jika keratan sudah ada tetapi tidak perlu diimbas. Tanda ini melengkapkan bahagian Akhbar sahaja.": "Tick if the clipping exists but does not need scanning. This completes the Newspaper part only.",
+  "Keratan akhbar ditanda selesai.": "Newspaper clipping marked as done.", "Tanda keratan akhbar dibatalkan.": "Newspaper clipping mark removed.", "Akhbar: ditanda selesai": "Newspaper: marked as done", "Gagal menyimpan tanda.": "Failed to save the mark.", "Dokumen (PDF)": "Documents (PDF)", "+ PDF Laman Web DBKL": "+ DBKL Website PDF",
   "+ PDF Keratan Akhbar": "+ Newspaper Clipping PDF", "Gambar Signboard": "Signboard Photos", "Jana Gambar (PPTX / PDF)": "Generate Photos (PPTX / PDF)",
   "+ Tambah Gambar": "+ Add Photos", "Tajuk projek": "Project title", "Fail Signboard Baharu": "New Signboard File",
   "Disimpan dalam SCE-DEV-TASKS (tab SIGNBOARD). Sheet produksi tidak diubah.": "Saved in SCE-DEV-TASKS (SIGNBOARD tab). The production Sheet is not changed.",
@@ -266,6 +268,7 @@ window.SCE_KAMUS_EN = {
   const BULAN = { Januari: "January", Februari: "February", Mac: "March", April: "April", Mei: "May", Jun: "June", Julai: "July", Ogos: "August", September: "September", Oktober: "October", November: "November", Disember: "December" };
   const UNIT = { fail: "files", projek: "projects", dokumen: "documents", tugasan: "tasks", rekod: "records", order: "orders", akaun: "accounts", program: "programs", slip: "payslips", quotation: "quotations" };
   window.SCE_POLA_EN = [
+    [/^Ditanda oleh (.+)$/, "Marked by $1"],
     [/^Buang fail (SGN-[\d-]+)$/, "Delete file $1"],
     [/^Naikkan Gambar (\d+)$/, "Move photo $1 up"], [/^Turunkan Gambar (\d+)$/, "Move photo $1 down"],
     [/^Padam No\. Rujukan (.+)\?$/, "Delete reference number $1?"], [/^Padam No\. Rujukan (.+)$/, "Delete reference number $1"], [/^No\. Rujukan (.+) dipadam\.$/, "Reference number $1 deleted."],
