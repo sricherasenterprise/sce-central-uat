@@ -1194,6 +1194,13 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
 .gsb-pegang { color: var(--muted); font-weight: 700; letter-spacing: -2px; flex: none; user-select: none; }
 .gsb-susun { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .gsb-susun .btn { min-width: 34px; padding: 2px 8px; }
+/* Zoom gambar dalam pratonton (15/12/2026): lapisan di atas bingkai, tidak dicetak */
+.gsb-alat { position: absolute; cursor: grab; user-select: none; }
+.gsb-alat.dizum { touch-action: none; }
+.gsb-alat.ditarik { cursor: grabbing; } .gsb-alat.ditarik .gsb-zum { visibility: hidden; }
+.gsb-zum { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); cursor: default; }
+.gsb-zum .btn { min-width: 32px; min-height: 30px; padding: 2px 8px; }
+.gsb-zum-nilai { min-width: 42px; text-align: center; font-size: 12px; }
 @media (max-width: 760px) {
   .gsb-grid { grid-template-columns: 1fr; }
   .gsb-kiri, .gsb-grid .gsb-pratonton { position: static; max-height: none; }

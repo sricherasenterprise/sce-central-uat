@@ -1622,7 +1622,7 @@
         status("Memuatkan gambar " + (i + 1) + " / " + tapak.length + "…");
         const g = await LIVE.api("foto.get", { foto_id: tapak[i].foto_id });
         if (!/^image\/(jpeg|png|webp)$/.test(g.mime) || !/^[A-Za-z0-9+/=]+$/.test(g.data)) continue;
-        GSB.gambar.push({ img: await imej(g.mime === "image/png" ? "image/png" : "image/jpeg", g.data), pilih: true, potong: 0, tarikh: tapak[i].diambil_pada });
+        GSB.gambar.push({ img: await imej(g.mime === "image/png" ? "image/png" : "image/jpeg", g.data), pilih: true, potong: 0, zum: {}, tarikh: tapak[i].diambil_pada });
       }
       status("Memuatkan laman web DBKL…");
       const docs = (await LIVE.api("docs.list")).dokumen || [];
@@ -1642,18 +1642,57 @@
     } catch (e) { status(e.message || "Gagal menyediakan gambar."); }
   }
   /** Halaman HTML (pratonton + PDF) daripada geometri yang sama dengan PPTX. */
-  function gsbHalHtml(h) {
-    const P = SCE_PPTX.SLAID, pc = (a, b) => (a / b * 100).toFixed(4) + "%";
+  const gsbPc = (a, b) => (a / b * 100).toFixed(4) + "%";
+  const gsbKotakGaya = (f) => { const P = SCE_PPTX.SLAID; return "left:" + gsbPc(f.x, P.w) + ";top:" + gsbPc(f.y, P.h) + ";width:" + gsbPc(f.w, P.w) + ";height:" + gsbPc(f.h, P.h); };
+  const gsbImejGaya = (c) => { const lw = 1 - c.l - c.r, lh = 1 - c.t - c.b; return "width:" + (100 / lw).toFixed(4) + "%;height:" + (100 / lh).toFixed(4) + "%;left:" + (-c.l / lw * 100).toFixed(4) + "%;top:" + (-c.t / lh * 100).toFixed(4) + "%"; };
+  /** Kawalan zoom di atas bingkai gambar (pratonton sahaja, tidak dicetak). */
+  function gsbAlatHtml(g, k) {
+    const i = GSB.gambar.indexOf(g), z = SCE_PPTX.zum(g.img, k, g.potong, g.zum[k]);
+    const b = (aksi, teks, label, mati) => '<button type="button" class="btn small" data-gsb-zum="' + aksi + '" aria-label="' + label + '" title="' + label + '"' + (mati ? " disabled" : "") + ">" + teks + "</button>";
+    return '<div class="gsb-alat' + (z.z !== 1 ? " dizum" : "") + '" data-gsb-g="' + i + '" data-gsb-k="' + k + '" style="' + gsbKotakGaya(SCE_PPTX.G[k]) + '"><div class="gsb-zum">' +
+      b("-", "−", "Zoom out", z.z <= z.min + 0.001) + '<span class="gsb-zum-nilai tnum">' + Math.round(z.z * 100) + "%</span>" + b("+", "+", "Zoom in", z.z >= 3.999) + b("0", "⟲", "Set semula zoom") + "</div></div>";
+  }
+  function gsbHalHtml(h, sunting) {
     return '<section class="gsb-hal">' + SCE_PPTX.susun(h).map((e) => {
-      const kotak = "left:" + pc(e.f.x, P.w) + ";top:" + pc(e.f.y, P.h) + ";width:" + pc(e.f.w, P.w) + ";height:" + pc(e.f.h, P.h) + (e.rot ? ";transform:rotate(" + e.rot + "deg)" : "");
+      const kotak = gsbKotakGaya(e.f) + (e.rot ? ";transform:rotate(" + e.rot + "deg)" : "");
       if (e.teks) return '<div class="gsb-teks" style="' + kotak + '">' + esc(e.teks) + "</div>";
-      const c = e.c, lw = 1 - c.l - c.r, lh = 1 - c.t - c.b;
-      return '<div class="gsb-kotak' + (e.garis ? " garis" : "") + '" style="' + kotak + '"><img alt="" src="' + e.img.src + '" style="width:' + (100 / lw).toFixed(4) + "%;height:" + (100 / lh).toFixed(4) + "%;left:" + (-c.l / lw * 100).toFixed(4) + "%;top:" + (-c.t / lh * 100).toFixed(4) + '%"></div>';
+      return '<div class="gsb-kotak' + (e.garis ? " garis" : "") + '" style="' + kotak + '"><img alt="" src="' + e.img.src + '" style="' + gsbImejGaya(e.c) + '"></div>' + (sunting && e.k ? gsbAlatHtml(h.g, e.k) : "");
     }).join("") + "</section>";
+  }
+  const gsbSunting = (hal) => hal.map((h) => gsbHalHtml(h, true)).join("");
+  /** Zoom (butang − + ⟲) dan seret gambar dalam pratonton. Hanya bingkai berkenaan dikemas kini (gambar besar tidak dilukis semula). */
+  function gsbZumSedia(p) {
+    const ambil = (alat) => ({ g: GSB.gambar[+alat.dataset.gsbG], k: alat.dataset.gsbK });
+    const pasang = (alat, z) => {
+      const { g, k } = ambil(alat), n = SCE_PPTX.zum(g.img, k, g.potong, z);
+      g.zum[k] = { z: n.z, dx: n.dx, dy: n.dy };
+      const kotak = alat.previousElementSibling; kotak.style.cssText = gsbKotakGaya(n.f); kotak.firstElementChild.style.cssText = gsbImejGaya(n.c);
+      alat.classList.toggle("dizum", n.z !== 1);
+      alat.querySelector(".gsb-zum-nilai").textContent = Math.round(n.z * 100) + "%";
+      alat.querySelector('[data-gsb-zum="-"]').disabled = n.z <= n.min + 0.001; alat.querySelector('[data-gsb-zum="+"]').disabled = n.z >= 3.999;
+    };
+    p.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-gsb-zum]"); if (!b) return;
+      const alat = b.closest(".gsb-alat"), { g, k } = ambil(alat), z = g.zum[k] || { z: 1, dx: 0, dy: 0 }, a = b.dataset.gsbZum;
+      if (a === "0") { pasang(alat, { z: 1, dx: 0, dy: 0 }); return; }
+      let baru = a === "+" ? z.z * 1.2 : z.z / 1.2; if (Math.abs(baru - 1) < 0.05) baru = 1;
+      pasang(alat, { z: baru, dx: z.dx, dy: z.dy });
+    });
+    let tarik = null;
+    p.addEventListener("pointerdown", (ev) => {
+      const alat = ev.target.closest(".gsb-alat"); if (!alat || ev.button || ev.target.closest(".gsb-zum")) return;
+      const { g, k } = ambil(alat), z = g.zum[k] || { z: 1, dx: 0, dy: 0 }, r = alat.getBoundingClientRect(), n = SCE_PPTX.zum(g.img, k, g.potong, z);
+      if (ev.pointerType !== "mouse" && n.z === 1) return; // skrin sentuh: sentuhan biasa kekal untuk skrol
+      ev.preventDefault(); tarik = { alat, id: ev.pointerId, x: ev.clientX, y: ev.clientY, z: n.z, dx: n.dx, dy: n.dy, sx: n.w / r.width, sy: n.h / r.height };
+      alat.setPointerCapture(ev.pointerId); alat.classList.add("ditarik");
+    });
+    p.addEventListener("pointermove", (ev) => { if (tarik && ev.pointerId === tarik.id) pasang(tarik.alat, { z: tarik.z, dx: tarik.dx - (ev.clientX - tarik.x) * tarik.sx, dy: tarik.dy - (ev.clientY - tarik.y) * tarik.sy }); });
+    const lepas = () => { if (tarik) tarik.alat.classList.remove("ditarik"); tarik = null; };
+    p.addEventListener("pointerup", lepas); p.addEventListener("pointercancel", lepas);
   }
   function gsbHalaman() {
     const hal = [];
-    GSB.gambar.filter((g) => g.pilih).forEach((g) => { hal.push({ jenis: "PENUH", img: g.img }, { jenis: "DUA", img: g.img, potong: g.potong }); });
+    GSB.gambar.filter((g) => g.pilih).forEach((g) => { hal.push({ jenis: "PENUH", img: g.img, zum: g.zum, g: g }, { jenis: "DUA", img: g.img, potong: g.potong, zum: g.zum, g: g }); });
     if (GSB.web) hal.push({ jenis: "WEB", img: GSB.web });
     return hal;
   }
@@ -1676,13 +1715,14 @@
     const hal = gsbHalaman();
     openInfo({ title: "Gambar Signboard · " + gsbTetuan(o), body:
       '<div class="gsb-grid"><div class="gsb-kiri">' +
-      (GSB.gambar.length ? '<p class="small muted">Tanda gambar yang mahu dimasukkan. Tekan ↑ ↓ atau seret ⋮⋮ untuk tukar susunan.</p><div class="gsb-kawalan" id="gsb-kawalan">' + gsbKawalanHtml() + "</div>" : note("Belum ada gambar tapak dalam fail ini. Tambah gambar dahulu.")) +
+      (GSB.gambar.length ? '<p class="small muted">Tanda gambar yang mahu dimasukkan. Tekan ↑ ↓ atau seret ⋮⋮ untuk tukar susunan.</p><p class="small muted">Dalam pratonton: tekan − atau + untuk zoom, seret gambar untuk alih. PPTX dan PDF ikut sama.</p><div class="gsb-kawalan" id="gsb-kawalan">' + gsbKawalanHtml() + "</div>" : note("Belum ada gambar tapak dalam fail ini. Tambah gambar dahulu.")) +
       (GSB.webRalat ? note(GSB.webRalat) : "") +
       note("PPTX untuk disunting dalam PowerPoint; PDF (Cetak → Save as PDF) jika format PowerPoint lari. Nama fail cadangan: " + gsbNamaFail()) +
-      '</div><div class="slip-pratonton gsb-pratonton" id="gsb-pratonton">' + hal.map(gsbHalHtml).join("") + "</div></div>",
+      '</div><div class="slip-pratonton gsb-pratonton" id="gsb-pratonton">' + gsbSunting(hal) + "</div></div>",
       actions: btn("Muat turun PPTX", "gsb-pptx", "", hal.length ? "" : " disabled") + " " + btn("Cetak / Simpan PDF", "gsb-cetak", "primary", hal.length ? "" : " disabled") });
     modal.classList.add("modal-slip", "modal-gsb"); setTimeout(() => modal.addEventListener("close", () => modal.classList.remove("modal-slip", "modal-gsb"), { once: true }), 0);
-    const kemas = () => { const p = document.getElementById("gsb-pratonton"); if (p) p.innerHTML = gsbHalaman().map(gsbHalHtml).join(""); };
+    const kemas = () => { const p = document.getElementById("gsb-pratonton"); if (p) p.innerHTML = gsbSunting(gsbHalaman()); };
+    const praton = document.getElementById("gsb-pratonton"); if (praton) gsbZumSedia(praton);
     const kotak = document.getElementById("gsb-kawalan");
     if (!kotak) return;
     const alih = (dari, ke) => {
@@ -1718,7 +1758,7 @@
     const hal = gsbHalaman(); if (!hal.length) return;
     let area = document.getElementById("print-area");
     if (!area) { area = document.createElement("div"); area.id = "print-area"; document.body.appendChild(area); }
-    area.innerHTML = '<div class="gsb">' + hal.map(gsbHalHtml).join("") + "</div>";
+    area.innerHTML = '<div class="gsb">' + hal.map((h) => gsbHalHtml(h)).join("") + "</div>";
     A["gj-print"]();
   }
 

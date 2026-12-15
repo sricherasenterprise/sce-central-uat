@@ -149,6 +149,7 @@ window.SCE_KAMUS_EN = {
   "Fail signboard (Tetuan)": "Signboard file (Tetuan)", "— Pilih fail —": "— Select file —", "+ Cipta fail baharu…": "+ Create new file…",
   "Gambar tapak baharu (pilihan; pilih 2 jika ada 2 papan tanda, 3 jika 3)": "New site photos (optional; pick 2 if there are 2 signboards, 3 if 3)",
   "Tarikh gambar": "Photo date", "PDF laman web DBKL (pilihan jika sudah ada dalam fail)": "DBKL website PDF (optional if already in the file)",
+  "Set semula zoom": "Reset zoom", "Dalam pratonton: tekan − atau + untuk zoom, seret gambar untuk alih. PPTX dan PDF ikut sama.": "In the preview: press − or + to zoom, drag the photo to move it. PPTX and PDF follow.",
   "Potongan papan tanda (halaman 2):": "Signboard crop (page 2):", "Tambah Gambar": "Add Photos", "Jenis gambar": "Photo type", "Catatan (pilihan)": "Notes (optional)",
   "Boleh pilih beberapa gambar sekali gus (dari galeri atau kamera). Gambar dimampatkan automatik sebelum dihantar.": "You can select several photos at once (from gallery or camera). Photos are compressed automatically before upload.",
   "Dipasang": "Installed", "Laman Web DBKL (screenshot)": "DBKL Website (screenshot)", "Draf / Sampel": "Draft / Sample", "Penurunan": "Removal", "Pemindahan": "Relocation", "Bukti lain": "Other evidence",

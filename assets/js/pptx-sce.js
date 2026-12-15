@@ -28,11 +28,29 @@
     const t = c.t + Math.max(0, Math.min(1, o || 0)) * (1 - f) * tinggi;
     return { l: c.l, r: c.r, t: t, b: Math.max(0, 1 - (t + f * tinggi)) };
   }
+  /**
+   * Zoom satu bingkai gambar (15/12/2026). k = PENUH | ATAS | BAWAH; z = { z, dx, dy }: z 1 = potongan asal template,
+   * dx / dy = anjakan pusat (pecahan gambar). Zoom out paling jauh = seluruh gambar kelihatan; bingkai dikecilkan ikut
+   * gambar (ruang selebihnya putih), jadi srcRect tidak pernah negatif dan gambar tidak herot.
+   */
+  const ZUM_MAKS = 4;
+  function zum(im, k, potong, z) {
+    const F = G[k], b = k === "ATAS" ? potongAtas(im.w, im.h, potong) : cover(im.w, im.h, F.w, F.h);
+    if (!z || (z.z === 1 && !z.dx && !z.dy)) return { f: F, c: b, z: 1, dx: 0, dy: 0, min: Math.min(1 - b.l - b.r, 1 - b.t - b.b), w: 1 - b.l - b.r, h: 1 - b.t - b.b };
+    const had = (v, a, c) => Math.max(a, Math.min(c, v));
+    const w0 = 1 - b.l - b.r, h0 = 1 - b.t - b.b, min = Math.min(w0, h0), zz = had(z.z, min, ZUM_MAKS), w = w0 / zz, h = h0 / zz;
+    const pusat = (asal, d, s) => (s >= 1 ? 0.5 : had(asal + d, s / 2, 1 - s / 2));
+    const cx0 = b.l + w0 / 2, cy0 = b.t + h0 / 2, cx = pusat(cx0, z.dx, w), cy = pusat(cy0, z.dy, h);
+    const l = cx - w / 2, t = cy - h / 2, r = 1 - l - w, bb = 1 - t - h, neg = (v) => Math.max(0, -v), pos = (v) => Math.max(0, v);
+    return { z: zz, dx: w >= 1 ? z.dx : cx - cx0, dy: h >= 1 ? z.dy : cy - cy0, min: min, w: w, h: h, c: { l: pos(l), t: pos(t), r: pos(r), b: pos(bb) },
+      f: { x: Math.round(F.x + neg(l) / w * F.w), y: Math.round(F.y + neg(t) / h * F.h), w: Math.round(F.w * (1 - (neg(l) + neg(r)) / w)), h: Math.round(F.h * (1 - (neg(t) + neg(bb)) / h)) } };
+  }
   /** Senarai elemen (bingkai, potongan, putaran) bagi satu halaman. Dikongsi oleh PPTX dan HTML. */
   function susun(h) {
     const im = h.img;
-    if (h.jenis === "PENUH") return [{ img: im, f: G.PENUH, c: cover(im.w, im.h, G.PENUH.w, G.PENUH.h) }];
-    if (h.jenis === "DUA") return [{ img: im, f: G.ATAS, c: potongAtas(im.w, im.h, h.potong) }, { img: im, f: G.BAWAH, c: cover(im.w, im.h, G.BAWAH.w, G.BAWAH.h) }];
+    const satu = (k) => { const z = zum(im, k, h.potong, h.zum && h.zum[k]); return { img: im, f: z.f, c: z.c, k: k }; };
+    if (h.jenis === "PENUH") return [satu("PENUH")];
+    if (h.jenis === "DUA") return [satu("ATAS"), satu("BAWAH")];
     // WEB: imej melintang diputar 90° (macam template); imej menegak diletak terus di tengah.
     const landskap = im.w >= im.h;
     const f = landskap ? G.WEB : { x: Math.round((SLAID.w - G.WEB.h) / 2), y: Math.round((SLAID.h - G.WEB.w) / 2), w: G.WEB.h, h: G.WEB.w };
@@ -129,5 +147,5 @@
     return zip(semua);
   }
 
-  root.SCE_PPTX = { SLAID: SLAID, G: G, cover: cover, potongAtas: potongAtas, susun: susun, bina: bina, crc32: crc32 };
+  root.SCE_PPTX = { SLAID: SLAID, G: G, cover: cover, potongAtas: potongAtas, susun: susun, zum: zum, bina: bina, crc32: crc32 };
 })(typeof window !== "undefined" ? window : globalThis);
