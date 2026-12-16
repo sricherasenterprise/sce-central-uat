@@ -1436,6 +1436,8 @@
   const SB_BAHAN = [["gambar", "Gambar Tapak", ""], ["suratArahan", "Surat Arahan Kaedah 3 DBKL"], ["submitDeraf", "Surat Submit Deraf + Acknowledgement"], ["deraf", "Deraf"],
     ["tapak", "Signboard Tapak Cadangan DBKL"], ["lamanWeb", "Signboard Laman Web DBKL", "Signboard Laman Web"], ["suratJawapan", "Surat Jawapan Kaedah 3 DBKL"],
     ["submitLaporan", "Surat Submit Laporan + Acknowledgement"], ["akhbarSoftcopy", "Iklan Akhbar Softcopy"], ["akhbar", "Keratan Akhbar"]].map(([k, nama, kat]) => ({ k, nama, kat: kat === undefined ? nama : kat }));
+  /** Keratan akhbar ikut bahasa (16/12/2026, pemilik): [nama, kategori Documents, awalan tajuk]. Sepadan dengan AKHBAR_BAHASA di backend. */
+  const SB_AKHBAR = [["Bahasa Melayu", "UTUSAN MALAYSIA"], ["Bahasa Inggeris", "THE SUN"], ["Bahasa Cina", "NANYANG SIANG PAU"]].map(([nama, akhbar]) => ({ nama, kat: "Keratan Akhbar (" + nama + ")", akhbar }));
   const sbBahan = (o) => SB_BAHAN.filter((b) => o.lengkap && o.lengkap[b.k] !== undefined && o.lengkap[b.k] !== null).map((b) => Object.assign({ ada: o.lengkap[b.k] }, b));
   const sbBelum = (o) => sbBahan(o).filter((b) => !b.ada);
   /** Ringkasan kelengkapan: kiraan + nama bahan yang belum ada. */
@@ -1449,14 +1451,15 @@
   /** Senarai semak dalam fail: satu baris setiap bahan, dengan fail dan butang muat naik. PDF boleh dilepaskan terus pada baris. */
   function sbSenaraiHtml(o) {
     return '<ul class="sb-senarai" id="sb-dok" data-id="' + esc(o.id) + '" data-ref="' + esc(sbRef(o)) + '">' + sbBahan(o).filter((b) => b.kat).map((b) =>
-      '<li data-sb-kat="' + esc(b.kat) + '"><span data-sb-ikon="' + b.k + '">' + sbIkon(b.ada) + '</span><div class="sb-bahan"><b>' + esc(b.nama) + '</b><div class="sb-fail small muted" data-kat="' + esc(b.kat) + '" role="status">Memuatkan dokumen…</div>' +
+      '<li data-sb-kat="' + esc(b.kat) + '"' + (b.k === "akhbar" ? ' class="sb-akhbar-li"' : "") + '><span data-sb-ikon="' + b.k + '">' + sbIkon(b.ada) + '</span><div class="sb-bahan">' + (b.k === "akhbar" ? '<div class="sb-bahasa-kepala"><b>' + esc(b.nama) + "</b>" + btn("+ Semua akhbar", "sb-akhbar-borang", "small", ' data-id="' + esc(o.id) + '"') + "</div>" : "<b>" + esc(b.nama) + "</b>") + (b.k === "akhbar" ? SB_AKHBAR.map((x) => '<div class="sb-bahasa" data-sb-kat="' + esc(x.kat) + '"><div class="sb-bahasa-kepala"><span class="sb-bahasa-nama">' + esc(x.nama) + "</span>" + btn("+ PDF", "sb-dok", "small", ' data-id="' + esc(o.id) + '" data-kat="' + esc(x.kat) + '" aria-label="' + esc("Tambah PDF " + x.kat) + '"') + '</div><div class="sb-fail small muted" data-kat="' + esc(x.kat) + '">Memuatkan dokumen…</div></div>').join("") : "") +
+      '<div class="sb-fail small muted" data-kat="' + esc(b.kat) + '" role="status">Memuatkan dokumen…</div>' +
       (b.k === "akhbar" ? '<div id="sb-akhbar">' + sbAkhbarHtml(o) + "</div>" : "") + "</div>" +
-      btn("+ PDF", "sb-dok", "small", ' data-id="' + esc(o.id) + '" data-kat="' + esc(b.kat) + '" aria-label="' + esc("Tambah PDF " + b.nama) + '"') + "</li>").join("") +
+      (b.k === "akhbar" ? "" : btn("+ PDF", "sb-dok", "small", ' data-id="' + esc(o.id) + '" data-kat="' + esc(b.kat) + '" aria-label="' + esc("Tambah PDF " + b.nama) + '"')) + "</li>").join("") +
       '<li class="sb-lain" hidden><span></span><div class="sb-bahan"><b>Dokumen lain</b><div class="sb-fail small muted" data-kat="*"></div></div></li></ul>';
   }
   function sbSenaraiSedia(id) {
     const ul = document.getElementById("sb-dok"); if (!ul) return;
-    const baris = (ev) => ev.target.closest && ev.target.closest("li[data-sb-kat]");
+    const baris = (ev) => ev.target.closest && ev.target.closest("[data-sb-kat]");
     ul.addEventListener("dragover", (ev) => { if (!adaFail(ev)) return; ev.preventDefault(); ul.querySelectorAll(".lepas").forEach((x) => x.classList.remove("lepas")); const li = baris(ev); if (li) li.classList.add("lepas"); });
     ul.addEventListener("dragleave", (ev) => { if (!ul.contains(ev.relatedTarget)) ul.querySelectorAll(".lepas").forEach((x) => x.classList.remove("lepas")); });
     ul.addEventListener("drop", (ev) => { const li = baris(ev); if (!li || !adaFail(ev)) return; ev.preventDefault(); li.classList.remove("lepas"); sbDokTambah(id, li.dataset.sbKat, 0, [...ev.dataTransfer.files]); });
@@ -1544,7 +1547,8 @@
       const milik = docs.filter((d) => (t.dataset.kat === "*" ? !dikenali.includes(d.kategori) : d.kategori === t.dataset.kat));
       if (t.dataset.kat === "*") t.closest("li").hidden = !milik.length;
       t.innerHTML = milik.length ? milik.map((d) => '<div class="sb-dok-baris">' + (d.bolehUbah ? '<input type="checkbox" class="sb-dok-cek" value="' + esc(d.doc_id) + '"' + (sbSalinan(milik).includes(d.doc_id) ? " data-salinan" : "") + ' aria-label="' + esc("Pilih " + d.tajuk) + '">' : "") + '<div><button type="button" class="text-link" data-action="dk-lihat" data-id="' + esc(d.doc_id) + '">' + esc(d.tajuk) + "</button> <span>" + (t.dataset.kat === "*" ? esc(d.kategori) + " · " : "") + (d.jenis === "PDF" && d.saiz_bait ? esc(dkSaiz(d.saiz_bait)) : "Pautan") + " · " + esc(namaPapar(d.oleh || "")) + " · " + esc(dkTarikh(d.updated_at || d.created_at)) + "</span></div></div>").join("") + sbPilihHtml(milik)
-        : t.dataset.kat === "Keratan Akhbar" && document.querySelector("#sb-akhbar-cek:checked") ? "" : "Belum ada PDF";
+        : t.dataset.kat === "Keratan Akhbar" ? "" : "Belum ada PDF";
+      if (t.dataset.kat === "Keratan Akhbar" && milik.length) t.insertAdjacentHTML("afterbegin", '<div class="sb-bahasa-nama">PDF gabungan</div>');
     });
   }
   /** Salinan berulang: tajuk dan saiz (bait) sama. Yang pertama dimuat naik dikekalkan. */
@@ -1582,8 +1586,37 @@
     if (!LD.program && !LD.err.program && (cubaan || 0) < 30) { if ((cubaan || 0) === 0) toast("Menyediakan…"); liveLoad("program"); setTimeout(() => sbDokTambah(id, kat, (cubaan || 0) + 1, fail), 500); return; }
     dkBorang(null, sbRef(o), kat, () => sbSegar(() => openLiveOrder(id)));
     const tj = modal.querySelector("[name=tajuk]");
+    const bahasa = SB_AKHBAR.find((x) => x.kat === kat);
+    if (tj && !tj.value && bahasa) tj.value = sbAkhbarTajuk(bahasa.akhbar, o);
     if (tj && !tj.value) tj.value = ((kat === "Keratan Akhbar" ? "THE SUN, UM DAN NANYANG " : kat === "Signboard Laman Web" ? "SIGNBOARD LAMAN WEB DBKL " : kat.toUpperCase() + " ") + gsbTetuan(o) + (kat === "Keratan Akhbar" && o.tarikhOrder ? " " + o.tarikhOrder.replace(/\//g, ".") : "")).slice(0, 150);
     if (fail && fail.length) isiFail(modal.querySelector("[name=fail]"), fail);
+  }
+  const sbAkhbarTajuk = (akhbar, o) => (akhbar + " " + gsbTetuan(o) + (o.tarikhOrder ? " " + o.tarikhOrder.replace(/\//g, ".") : "")).slice(0, 140);
+  async function pdfKeIsi(x) {
+    if (x.size > DK_MAKS_PDF) throw new Error("Fail terlalu besar (maks 5 MB).");
+    const u8 = new Uint8Array(await x.arrayBuffer()); if (String.fromCharCode.apply(null, u8.slice(0, 5)) !== "%PDF-") throw new Error("Kandungan fail bukan PDF.");
+    let bin = ""; for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+    return { data: btoa(bin), mime: "application/pdf", nama_fail: x.name };
+  }
+  /** Satu borang untuk ketiga-tiga bahasa (dan PDF gabungan). Setiap ruang terima beberapa PDF; setiap PDF menjadi satu rekod Documents. */
+  function sbAkhbarBorang(id) {
+    const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
+    const ruang = SB_AKHBAR.concat({ nama: "PDF gabungan (beberapa akhbar dalam satu fail)", kat: "Keratan Akhbar", akhbar: "THE SUN, UM DAN NANYANG" }), el = [];
+    openForm({ live: true, title: "Keratan Akhbar · " + gsbTetuan(o), submit: "Muat naik", intro: '<p class="small muted">Setiap ruang boleh terima beberapa PDF. Maks 5 MB setiap satu.</p>',
+      fields: ruang.map((r, i) => ({ name: "akhbar" + i, label: r.nama, type: "file", full: true })),
+      onSubmit: async () => {
+        const kerja = []; ruang.forEach((r, i) => { const l = [...el[i].files].filter((x) => x.size); l.forEach((fail, j) => kerja.push({ r, fail, no: l.length > 1 ? " (" + (j + 1) + ")" : "" })); });
+        if (!kerja.length) { await null; toast("Sila pilih fail PDF."); return; }
+        let siap = 0;
+        for (const x of kerja) {
+          toast("Memuat naik PDF " + (siap + 1) + " / " + kerja.length + "…");
+          try { await LIVE.api("docs.save", Object.assign({ doc_id: "", cara: "PDF", tajuk: sbAkhbarTajuk(x.r.akhbar, o) + x.no, kategori: x.r.kat, url: "", rujukan_jenis: "PROJEK", rujukan: sbRef(o), catatan: "", akses: "SEMUA", no_rujukan: "" }, await pdfKeIsi(x.fail))); siap++; }
+          catch (e) { toast(x.fail.name + ": " + e.message); }
+        }
+        toast(siap + " daripada " + kerja.length + " PDF disimpan.");
+        dkReload(); sbSegar(() => openLiveOrder(id));
+      } });
+    ruang.forEach((r, i) => { el[i] = modal.querySelector("[name=akhbar" + i + "]"); el[i].setAttribute("accept", "application/pdf,.pdf"); el[i].multiple = true; });
   }
   function sbBorang(id, selepas) {
     const o = id ? (LD.order || []).find((x) => x.id === id) : null;
@@ -1846,13 +1879,13 @@
     let docs;
     try { docs = ((await LIVE.api("docs.list")).dokumen || []).filter((d) => d.rujukan_jenis === "PROJEK" && d.rujukan === sbRef(o) && !d.tersembunyi).sort(sbSusunDok); }
     catch (e) { openInfo({ title: tajuk, body: note(e.message) }); return; }
-    const pdf = (kat) => docs.filter((d) => d.kategori === kat && d.jenis === "PDF"), nG = o.lengkap ? o.lengkap.gambar : 0;
+    const samaKat = (d, kat) => d.kategori === kat || (kat === "Keratan Akhbar" && SB_AKHBAR.some((x) => x.kat === d.kategori)), pdf = (kat) => docs.filter((d) => samaKat(d, kat) && d.jenis === "PDF"), nG = o.lengkap ? o.lengkap.gambar : 0;
     let no = 0, kurang = 0;
     const cek = (nilai, label, kecil) => '<label class="check-row"><input type="checkbox" data-lp="' + esc(nilai) + '" checked> <span>' + esc(label) + (kecil ? ' <span class="muted small">' + esc(kecil) + "</span>" : "") + "</span></label>";
     const senarai = LP_SUSUN(o).map(([, isi], bi) => isi.map(([nama, kat], ii) => {
       no++;
       const web = kat === "WEB" ? pdf("Signboard Laman Web").slice(-1) : [], ada = kat === "GAMBAR" ? nG > 0 : kat === "WEB" ? web.length > 0 || (o.lengkap || {}).lamanWeb > 0 : pdf(kat).length > 0;
-      const paut = docs.filter((d) => d.kategori === kat && d.jenis !== "PDF").length;
+      const paut = docs.filter((d) => samaKat(d, kat) && d.jenis !== "PDF").length;
       if (!ada) kurang++;
       return "<li>" + sbIkon(ada) + '<div class="sb-bahan"><b>' + no + ". <span>" + esc(nama) + "</span></b>" +
         (!ada ? '<div class="small muted">Belum ada, akan dilangkau</div>' : kat === "GAMBAR" ? cek(bi + "|" + ii + "|GAMBAR", "Gambar tapak", nG + " gambar") : kat === "WEB" ? cek(bi + "|" + ii + "|WEB", web.length ? web[0].tajuk : "Screenshot laman web") :
@@ -2581,7 +2614,7 @@
    * Tanpa login (?demo=1): PRATONTON sahaja, rekod dalam memori tab ini, tiada apa disimpan. */
   const DK = { list: null, kategori: null, bolehTambah: false, bolehPaparSemula: false, err: null, busy: false };
   const DK_KAT = ["Surat Jemputan", "Surat", "Laporan", "Quotation / Invois", "Signboard Laman Web", "Keratan Akhbar",
-    "Surat Arahan Kaedah 3 DBKL", "Surat Submit Deraf + Acknowledgement", "Deraf", "Signboard Tapak Cadangan DBKL", "Surat Jawapan Kaedah 3 DBKL", "Surat Submit Laporan + Acknowledgement", "Iklan Akhbar Softcopy"]; // 16/12/2026: 7 bahan Fail Signboard. 24/11/2026: Lukisan, Gambar, Kontrak, Lain-lain dibuang; 25/11/2026: 2 kategori Fail Signboard
+    "Surat Arahan Kaedah 3 DBKL", "Surat Submit Deraf + Acknowledgement", "Deraf", "Signboard Tapak Cadangan DBKL", "Surat Jawapan Kaedah 3 DBKL", "Surat Submit Laporan + Acknowledgement", "Iklan Akhbar Softcopy"].concat(SB_AKHBAR.map((x) => x.kat)); // 16/12/2026: 7 bahan Fail Signboard. 24/11/2026: Lukisan, Gambar, Kontrak, Lain-lain dibuang; 25/11/2026: 2 kategori Fail Signboard
   const dkKat = () => (DK.kategori || DK_KAT).filter((k) => DK_KAT.includes(k));
   const DK_MAKS_PDF = 5 * 1024 * 1024;
   const dkCaraLalai = (kat) => (kat === "Laporan" ? "PAUTAN" : "PDF"); // Keputusan pemilik: Laporan guna pautan Canva; surat jemputan dll. PDF
@@ -4365,7 +4398,7 @@
     const pilihan = ["Terbuka", "Hari ini", "Akan datang", "Lewat", "Selesai", "Semua"]; if (!pilihan.includes(f("pl.st"))) state.filters["pl.st"] = "Terbuka";
     const st = f("pl.st"), kata = f("pl.q").toLowerCase().split(/\s+/).filter(Boolean);
     const padan = { Semua: () => true, Terbuka: (x) => x.terbuka, "Hari ini": (x) => !x.batal && x.mula <= TODAY && x.akhir >= TODAY, "Akan datang": (x) => plAkan(x, 7), Lewat: (x) => x.lewat, Selesai: (x) => x.siap }[st];
-    const list = plTapis(semua).filter((x) => padan(x) && kata.every((w) => [x.key, x.tajuk, x.projekNama, x.orangNama, x.lokasi, PL_KAT[x.kat]].join(" ").toLowerCase().includes(w)));
+    const list = plTapis(semua).filter((x) => padan(x) && kata.every((w) => [x.key, x.tajuk, x.projekNama, x.orangNama, x.lokasi, PL_KAT[x.kat]].concat(((x.src && x.src.hadir) || []).map((h) => h.nama)).join(" ").toLowerCase().includes(w)));
     list.sort((a, b) => (["Selesai", "Semua"].includes(st) ? b.akhir.localeCompare(a.akhir) : a.akhir.localeCompare(b.akhir)));
     const tarikh = (d) => '<span class="tnum">' + esc(isoKeHbt(d) || "—") + "</span>";
     return '<section class="panel dash-cc">' + panelHead("Tasks & Activities", plSedia() ? list.length + " rekod" : "", "", "") + '<div class="toolbar">' + chips("pl.st", pilihan.map((x) => [x, x === "Akan datang" ? "7 hari akan datang" : x])) + searchBox("pl.q", "Cari tajuk, projek, orang, lokasi") + "</div>" + plPenapis(semua) +
@@ -4426,6 +4459,7 @@
         ["Orang bertanggungjawab", esc(namaPapar(a.nama.penerima))], ["Lokasi", esc(a.lokasi || "—")],
         ["Projek", a.project_id ? '<button type="button" class="text-link" data-action="pj-buka" data-ref="' + esc(a.project_id) + '">' + esc(pj ? pj.nama : a.project_id) + "</button>" : "—"], ["Dicipta oleh", esc(namaPapar(a.nama.pencipta))],
         ["Keterangan", a.keterangan ? esc(a.keterangan).replace(/\n/g, "<br>") : "—"], ["ID", '<span class="tnum small" id="pl-butiran-id">' + esc(id) + "</span>"]]) +
+        ((a.hadir || []).length ? '<p class="sub-head" style="margin-top:16px"><span>Orang hadir</span> (' + a.hadir.length + ')</p><ul class="pl-hadir-papar">' + a.hadir.map((x) => "<li><b data-no-tr>" + esc(x.nama) + "</b>" + (x.elaun ? '<span data-no-tr>' + esc(x.elaun) + "</span>" : '<span class="muted">Tiada catatan elaun</span>') + "</li>").join("") + "</ul>" : "") +
         (boleh.length ? '<p class="sub-head" style="margin-top:16px">Tukar status</p><div class="pl-pilih-status" role="group" aria-label="Tukar status">' + boleh.map((s) => '<button type="button" class="pl-s-btn pl-s-' + s + '" data-action="pl-status" data-id="' + esc(id) + '" data-b="' + s + '" aria-pressed="' + (s === a.status) + '"><i aria-hidden="true"></i><span>' + esc(PL_STATUS[s][0]) + "</span></button>").join("") + "</div>" : "") });
   }
   async function plTukarStatus(id, status) {
@@ -4437,7 +4471,25 @@
     if (konflik) { if (dibuka) closeModal(); plMuatSemula(); } else if (dibuka) plButiran(id);
     refresh();
   }
-  const PL_MEDAN = ["tajuk", "kategori", "project_id", "tarikh_mula", "tarikh_akhir", "masa_mula", "masa_tamat", "lokasi", "penerima", "status", "keterangan"];
+  const PL_MEDAN = ["tajuk", "kategori", "project_id", "tarikh_mula", "tarikh_akhir", "masa_mula", "masa_tamat", "lokasi", "penerima", "status", "keterangan", "hadir"];
+  /** Orang hadir + catatan elaun: baris nama (staf dicadangkan, orang luar ditaip) di atas medan tersembunyi (JSON). */
+  function plHadirPasang(input) {
+    const wrap = document.createElement("div"), mula = JSON.parse(input.value || "[]"); wrap.className = "pl-hadir";
+    wrap.innerHTML = '<datalist id="pl-staf">' + (LD.planner.pengguna || []).map((u) => '<option value="' + esc(namaPapar(u.nama)) + '"></option>').join("") + '</datalist><div class="pl-hadir-senarai"></div><button type="button" class="btn small">+ Tambah orang</button>';
+    input.type = "hidden"; input.insertAdjacentElement("afterend", wrap);
+    const senarai = wrap.querySelector(".pl-hadir-senarai");
+    const simpan = () => { input.value = JSON.stringify([...senarai.children].map((b) => { const [n, e] = b.querySelectorAll("input"); return { nama: n.value.trim(), elaun: e.value.trim() }; }).filter((x) => x.nama || x.elaun)); };
+    const tambah = (x, fokus) => {
+      const b = document.createElement("div"); b.className = "pl-hadir-baris";
+      b.innerHTML = '<input type="text" list="pl-staf" maxlength="100" autocomplete="off" placeholder="Nama (staf atau orang luar)" aria-label="Nama orang hadir" value="' + esc(x.nama) + '"><input type="text" maxlength="100" autocomplete="off" placeholder="Catatan elaun (contoh RM50)" aria-label="Catatan elaun" value="' + esc(x.elaun) + '"><button type="button" class="icon-btn" aria-label="Buang orang ini">' + icon("close") + "</button>";
+      b.querySelector("button").addEventListener("click", () => { b.remove(); if (!senarai.children.length) tambah({ nama: "", elaun: "" }); simpan(); });
+      senarai.appendChild(b); if (fokus) b.querySelector("input").focus();
+    };
+    (mula.length ? mula : [{ nama: "", elaun: "" }]).forEach((x) => tambah(x));
+    wrap.querySelector(":scope > button").addEventListener("click", () => tambah({ nama: "", elaun: "" }, true));
+    wrap.addEventListener("input", simpan);
+    wrap.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches("input")) { ev.preventDefault(); tambah({ nama: "", elaun: "" }, true); } });
+  }
   /** v = nilai awal (aktiviti sedia ada, atau isian yang gagal disimpan); ralat = mesej kegagalan tadi. */
   function plBorang(v, ralat) {
     if (!plBoleh()) return;
@@ -4456,8 +4508,10 @@
       { name: "lokasi", label: "Lokasi (pilihan)", maxlength: 200, value: v.lokasi || "" },
       { name: "status", label: "Status", type: "select", options: Object.keys(PL_STATUS).map((k) => [k, PL_STATUS[k][0]]), value: v.status || "DIRANCANG" },
       { name: "projek", label: "Projek (pilihan)", full: true, maxlength: 250, value: pj ? pjLabel(pj) : v.project_id ? "[" + v.project_id + "]" : "" },
+      { name: "hadir", label: "Orang hadir dan catatan elaun (pilihan)", full: true, value: JSON.stringify(v.hadir || []) },
       { name: "keterangan", label: "Keterangan", type: "textarea", full: true, maxlength: 2000, value: v.keterangan || "" }
     ], onSubmit: async (d) => {
+      d.hadir = JSON.parse(d.hadir || "[]");
       d.project_id = pjRefDariTeks(d.projek); delete d.projek;
       if (id) { d.aktiviti_id = id; d.version = v.version; }
       try { const o = await LIVE.api("planner.save", d); plGanti(o.aktiviti); toast(id ? "Aktiviti dikemas kini." : "Aktiviti dicipta."); refresh(); }
@@ -4466,7 +4520,7 @@
         else if (modal.open) toast(e.message); else plBorang(Object.assign({}, v, d), e.message || "Ralat."); // isian tidak hilang
       }
     } });
-    pjPemilih(modal.querySelector("[name=projek]"));
+    pjPemilih(modal.querySelector("[name=projek]")); plHadirPasang(modal.querySelector("[name=hadir]"));
   }
   /** Seret aktiviti Planner ke tarikh lain: bilangan hari kekal. */
   async function plPindah(id, ke) {
@@ -4585,7 +4639,15 @@
     inp.replaceWith(z); z.appendChild(inp);
     const petua = document.createElement("span"); petua.className = "drop-petua small"; petua.textContent = "atau seret dan lepaskan fail di sini"; z.appendChild(petua);
     const nama = document.createElement("ul"); nama.className = "drop-nama small"; nama.setAttribute("data-no-tr", ""); nama.hidden = true; z.appendChild(nama);
-    inp.addEventListener("change", () => { const l = [...inp.files]; nama.hidden = l.length < 2; nama.innerHTML = l.length < 2 ? "" : l.map((g) => "<li>" + esc(g.name) + "</li>").join(""); });
+    let kumpul = []; // medan berbilang: pilihan baharu ditambah pada pilihan tadi, bukan menggantikannya
+    const isi = (l) => { const dt = new DataTransfer(); l.forEach((g) => dt.items.add(g)); inp.files = dt.files; };
+    inp.addEventListener("change", () => {
+      if (!inp.multiple) { nama.hidden = true; return; }
+      const id = (g) => g.name + "|" + g.size + "|" + g.lastModified, baharu = [...inp.files], ada = kumpul.map(id);
+      kumpul = kumpul.concat(baharu.filter((g) => !ada.includes(id(g)))); isi(kumpul);
+      nama.hidden = !kumpul.length; nama.innerHTML = kumpul.map((g, i) => "<li><span>" + esc(g.name) + '</span><button type="button" class="icon-btn" data-buang="' + i + '" aria-label="' + esc("Buang " + g.name) + '">' + icon("close") + "</button></li>").join("");
+    });
+    nama.addEventListener("click", (ev) => { const b = ev.target.closest("[data-buang]"); if (!b) return; kumpul.splice(+b.dataset.buang, 1); isi(kumpul); inp.dispatchEvent(new Event("change", { bubbles: true })); });
     z.addEventListener("dragover", (ev) => { if (!adaFail(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; z.classList.add("lepas"); });
     z.addEventListener("dragleave", (ev) => { if (!z.contains(ev.relatedTarget)) z.classList.remove("lepas"); });
     z.addEventListener("drop", (ev) => { if (!adaFail(ev)) return; ev.preventDefault(); z.classList.remove("lepas"); isiFail(inp, [...ev.dataTransfer.files]); });
@@ -4745,6 +4807,7 @@
     "sb-padam"(el) { sbPadam(el.dataset.id); },
     "sb-dok-salinan"(el) { const t = el.closest(".sb-fail"); t.querySelectorAll(".sb-dok-cek").forEach((x) => { x.checked = x.hasAttribute("data-salinan"); }); sbPilihKemas(t); },
     "sb-dok-buang"(el) { return sbDokBuang(el.closest(".sb-fail")); },
+    "sb-akhbar-borang"(el) { sbAkhbarBorang(el.dataset.id); },
     "sb-dok"(el) { sbDokTambah(el.dataset.id, el.dataset.kat); },
     "sb-laporan"(el) { gsbMula(el.dataset.id); },
     "sb-penuh"(el) { return lpMula(el.dataset.id); },
