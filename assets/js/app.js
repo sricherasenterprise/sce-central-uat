@@ -234,7 +234,7 @@
   const LIVE_TIADA_CAP = ["finance.", "dbkl.", "program."]; // kewangan ditangguh; Program dan DBKL kini data sebenar baca sahaja
   const can = (cap) => POLICY.caps.includes(cap) && !(LIVE_USER && LIVE_TIADA_CAP.some((p) => cap.indexOf(p) === 0));
   Object.keys(PERMISSIONS).forEach((k) => { const r = PERMISSIONS[k].routes; if ((r.includes("programs") || r.includes("dbkl")) && !r.includes("operations")) r.push("operations"); });
-  const canRoute = (r) => (r === "settings" && LIVE_USER ? false : r === "staff" && LIVE_USER ? true : r === "rujukan" ? !!(LIVE_USER && LIVE_USER.role !== "VIEWER") : r === "payroll" ? !!(LIVE_USER && LIVE_USER.payroll) : r === "quotation" ? !!(LIVE_USER && LIVE_USER.quotation) : POLICY.routes.includes(r) && !(LIVE_USER && r === "finance"));
+  const canRoute = (r) => (r === "settings" && LIVE_USER ? false : r === "staff" && LIVE_USER ? true : r === "rujukan" || r === "planner" ? !!(LIVE_USER && LIVE_USER.role !== "VIEWER") : r === "payroll" ? !!(LIVE_USER && LIVE_USER.payroll) : r === "quotation" ? !!(LIVE_USER && LIVE_USER.quotation) : POLICY.routes.includes(r) && !(LIVE_USER && r === "finance"));
   const me = SESSION.name;
   let F = null; // data kewangan: kekal null bagi role tanpa finance.view
 
@@ -297,6 +297,7 @@
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
+  ICON.planner = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2"/>';
   ICON.operations = ICON.dbkl || ICON.programs;
   ICON.payroll = ICON.finance;
   ICON.quotation = ICON.documents;
@@ -1355,15 +1356,15 @@
 
   /* ========== Paparan: Program & Event ========== */
   /* ========== Data SEBENAR (mod LIVE, baca sahaja) ========== */
-  const LD = { program: null, order: null, ringkasan: null, tasks: null, notif: null, err: {}, busy: {}, at: {} };
+  const LD = { program: null, order: null, ringkasan: null, tasks: null, notif: null, planner: null, err: {}, busy: {}, at: {} };
   function liveLoad(kind) {
     if (!LIVE_USER || LD.busy[kind]) return;
     LD.busy[kind] = true;
-    const SUMBER = { program: ["ops.programs.list", "program"], order: ["ops.signboard.list", "order"], ringkasan: ["dashboard.summary", "ringkasan"], tasks: ["tasks.list", null], notif: ["notifications.list", null] };
+    const SUMBER = { program: ["ops.programs.list", "program"], order: ["ops.signboard.list", "order"], ringkasan: ["dashboard.summary", "ringkasan"], tasks: ["tasks.list", null], notif: ["notifications.list", null], planner: ["planner.list", null] };
     LIVE.api(SUMBER[kind][0])
       .then((o) => { if (kind === "order") LD.sbPadam = !!o.bolehPadam; LD[kind] = SUMBER[kind][1] ? o[SUMBER[kind][1]] : o; LD.at[kind] = o.dikemasKini; LD.err[kind] = null; })
       .catch((e) => { LD.err[kind] = e.code === "TIADA_KEBENARAN" ? "Akaun anda tiada kebenaran untuk data ini." : (e.message || "Ralat memuatkan data."); })
-      .finally(() => { LD.busy[kind] = false; if (kind === "notif") renderNotifs(); else if (["programs", "dbkl", "operations", "dashboard", "tasks", "payroll", "quotation", "projects", "staff"].includes(currentRoute())) refresh(); });
+      .finally(() => { LD.busy[kind] = false; if (kind === "notif") renderNotifs(); else if (["programs", "dbkl", "operations", "dashboard", "tasks", "payroll", "quotation", "projects", "staff", "planner"].includes(currentRoute())) refresh(); });
   }
   // Label sumber data ("Data sebenar · baca sahaja" / "Data sebenar DEV") dibuang atas permintaan pemilik (03/12/2026).
   // Dikekalkan sebagai rentetan kosong supaya semua pemanggil sedia ada (panelHead, pageHead, Dashboard) tidak perlu diubah.
@@ -2021,7 +2022,7 @@
     LIVE.api("projects.meta")
       .then((o) => { PJ.meta = o.meta || []; PJ.tahap = o.tahap || {}; PJ.bolehTanda = !!o.bolehTandaTahap; PJ.bolehUrus = !!o.bolehUrus; PJ.pm = o.pm || []; PJ.tiada = false; PJ.err = null; })
       .catch((e) => { PJ.meta = []; if (e.code === "TINDAKAN_TAK_SAH") PJ.tiada = true; else PJ.err = e.message; })
-      .finally(() => { PJ.busy = false; if (currentRoute() === "projects") refresh(); });
+      .finally(() => { PJ.busy = false; if (["projects", "planner"].includes(currentRoute())) refresh(); });
   }
   function pjReload() { PJ.meta = null; pjLoad(); }
 
@@ -4188,6 +4189,274 @@
     return s.toLowerCase().split(/\s+/).map((w) => (kecil.indexOf(w) >= 0 ? w : w.replace(/(^|[-'(./])([a-z])/g, (m, a, b) => a + b.toUpperCase()))).join(" ");
   }
 
+  /* ========== Planner (16/12/2026): Overview, Calendar, Tasks & Activities, Project Timeline ==========
+   * Projek, tugasan, program dan signboard dibaca daripada sumber sedia ada (pjSemua, tasks.list); tidak disalin.
+   * Hanya aktiviti sendiri (mesyuarat, lawatan tapak…) disimpan melalui planner.save (tab PLANNER). Butiran: docs/AUDIT-PLANNER.md */
+  const PL_KAT = { MESYUARAT: "Mesyuarat", LAWATAN: "Lawatan Tapak", PROGRAM: "Program", DBKL: "DBKL", SUBMISSION: "Submission", TUGASAN: "Tugasan", PROJEK: "Sasaran Projek", LAIN: "Lain-lain" };
+  const PL_KAT_CIPTA = ["MESYUARAT", "LAWATAN", "PROGRAM", "DBKL", "SUBMISSION", "LAIN"];
+  const PL_STATUS = { DIRANCANG: ["Dirancang", "neutral"], BERJALAN: ["Berjalan", "warn"], SELESAI: ["Selesai", "good"], DITANGGUH: ["Ditangguh", "neutral"], BATAL: ["Batal", "bad"] };
+  const PL_TAB = ["Overview", "Calendar", "Tasks & Activities", "Project Timeline"];
+  const PL_HARI = ["Isn", "Sel", "Rab", "Kha", "Jum", "Sab", "Ahd"];
+  const PL = { item: {}, projek: [], seret: "", dari: "" };
+  const plTambah = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+  const plTambahBulan = (s, n) => { const d = new Date(s.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return iso(d); };
+  const plIsnin = (s) => plTambah(s, -((new Date(s + "T00:00:00Z").getUTCDay() + 6) % 7));
+  const plNamaHari = (s) => DAYS[new Date(s + "T00:00:00Z").getUTCDay()];
+  const plTarikhPendek = (s) => +s.slice(8, 10) + " " + MONTHS[+s.slice(5, 7) - 1];
+  const plBadge = (x) => '<span class="badge ' + x[1] + '">' + esc(x[0]) + "</span>";
+  const plKat = (k) => '<span class="pl-kat pl-k-' + k + '"><i aria-hidden="true"></i><span>' + esc(PL_KAT[k]) + "</span></span>";
+  const plJulat = (a, b) => (a === b ? isoKeHbt(a) : isoKeHbt(a) + " – " + isoKeHbt(b));
+  const plEmel = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
+
+  function plMuat() {
+    ["program", "order", "tasks", "planner"].forEach((k) => { if (!LD[k] && !LD.err[k]) liveLoad(k); });
+    if (PJ.meta === null && !PJ.busy) pjLoad();
+  }
+  const plSedia = () => ["program", "order", "tasks", "planner"].every((k) => LD[k] || LD.err[k]) && PJ.meta !== null;
+  const plRalat = (kinds) => kinds.filter((k) => LD.err[k]).map((k) => '<div class="pl-ralat" role="alert"><span><span>' + esc({ program: "Program", order: "Signboard", tasks: "Tugasan", planner: "Aktiviti" }[k]) + "</span>: <span>" + esc(LD.err[k]) + "</span></span>" + btn("Cuba lagi", "live-reload", "small", ' data-kind="' + k + '"') + "</div>").join("");
+
+  /** Satu bentuk untuk semua sumber. lewat = tarikh akhir sudah lepas dan belum selesai (tugasan, aktiviti, sasaran projek sahaja). */
+  function plItem() {
+    const out = [], pj = pjSemua(), nama = {}; pj.forEach((p) => { nama[p.ref] = p.nama; });
+    const tambah = (x) => { x.batal = !!x.batal; x.siap = !!x.siap; x.terbuka = !x.siap && !x.batal; x.lewat = !!x.adaHad && x.terbuka && x.akhir < TODAY; x.projekNama = x.projek ? nama[x.projek] || x.projek : ""; out.push(x); };
+    ((LD.planner && LD.planner.aktiviti) || []).forEach((a) => tambah({ key: a.aktiviti_id, sumber: "aktiviti", kat: PL_KAT[a.kategori] ? a.kategori : "LAIN", tajuk: a.tajuk, mula: a.tarikh_mula, akhir: a.tarikh_akhir || a.tarikh_mula, masa: a.masa_mula, masaTamat: a.masa_tamat,
+      lokasi: a.lokasi, orang: [a.penerima], orangNama: a.nama.penerima, projek: a.project_id, statusHtml: plBadge(PL_STATUS[a.status] || [a.status, "neutral"]), siap: a.status === "SELESAI", batal: ["BATAL", "DITANGGUH"].includes(a.status), adaHad: true, src: a }));
+    ((LD.tasks && LD.tasks.tasks) || []).filter((t) => t.due_date && t.status !== "CANCELLED").forEach((t) => tambah({ key: t.task_id, sumber: "tugasan", kat: "TUGASAN", tajuk: t.title, mula: t.due_date, akhir: t.due_date, mulaAsal: t.start_date,
+      orang: [t.primary_assignee].concat(plEmel(t.team)), orangNama: t.nama.primary, projek: t.project_id, statusHtml: ltBadge(t), siap: t.status === "COMPLETED", adaHad: true }));
+    pj.forEach((p) => {
+      const asas = { sumber: "projek", orang: [p.pmEmel], orangNama: p.pm, projek: p.ref };
+      if (p.asal === "program" && p.tarikh) tambah(Object.assign({}, asas, { key: "E:" + p.ref, kat: "PROGRAM", tajuk: p.nama, sub: PJ_JENIS[p.jenis] || p.jenis, mula: p.tarikh, akhir: p.tarikh, lokasi: p.lokasi, statusHtml: katBadge(p.src.kategori), siap: p.tahapEff.event === "siap", batal: ["Batal", "Ditangguh"].includes(p.src.kategori) || p.status === "BATAL" }));
+      if (p.asal === "order" && p.tarikh) tambah(Object.assign({}, asas, { key: "E:" + p.ref, kat: "DBKL", tajuk: "Pemasangan signboard: " + p.nama, mula: p.tarikh, akhir: p.tarikh, lokasi: p.lokasi, statusHtml: pjBadge(p.status), siap: p.status === "SELESAI", batal: p.status === "BATAL" }));
+      if (p.sasaran) tambah(Object.assign({}, asas, { key: "S:" + p.ref, kat: "PROJEK", tajuk: "Sasaran siap: " + p.nama, mula: p.sasaran, akhir: p.sasaran, statusHtml: pjBadge(p.status), siap: p.status === "SELESAI", batal: ["BATAL", "DITANGGUH"].includes(p.status), adaHad: true }));
+    });
+    out.sort((a, b) => a.mula.localeCompare(b.mula) || (a.masa || "").localeCompare(b.masa || "") || a.tajuk.localeCompare(b.tajuk));
+    PL.item = {}; out.forEach((x) => { PL.item[x.key] = x; }); PL.projek = pj;
+    return out;
+  }
+  const plPada = (list, d) => list.filter((x) => x.mula <= d && x.akhir >= d);
+  const plAkan = (x, n) => x.terbuka && x.mula > TODAY && x.mula <= plus(n);
+  const plTapis = (list) => { const k = f("pl.kat") || "Semua", o = f("pl.orang"); return list.filter((x) => (k === "Semua" || x.kat === k) && (!o || x.orang.includes(o))); };
+  const plBoleh = () => !!(LD.planner && LD.planner.bolehCipta);
+  /** Penapis orang. Nama: senarai pengguna (SA/MG/PM) atau rekod yang boleh dilihat. Angka = tugasan + aktiviti terbuka (beban kerja). */
+  function plOrangPilihan(list) {
+    const n = {}; ((LD.planner && LD.planner.pengguna) || []).forEach((u) => { n[u.emel] = u.nama; });
+    list.forEach((x) => { if (x.orang[0] && !n[x.orang[0]]) n[x.orang[0]] = x.orangNama || x.orang[0]; });
+    const kira = (e) => list.filter((x) => x.terbuka && x.sumber !== "projek" && x.orang.includes(e)).length;
+    return [["", "Semua orang"]].concat(Object.keys(n).map((e) => [e, namaPapar(n[e]), kira(e)]).sort((a, b) => b[2] - a[2] || a[1].localeCompare(b[1])).map(([e, l, k]) => [e, l + " · " + k + " terbuka"]));
+  }
+  const plPenapis = (list) => { if (!f("pl.kat")) state.filters["pl.kat"] = "Semua"; return '<div class="toolbar">' + chips("pl.kat", [["Semua", "Semua"]].concat(Object.keys(PL_KAT).map((k) => [k, PL_KAT[k]]))) + filterSelect("pl.orang", "Orang", plOrangPilihan(list)) + "</div>"; };
+
+  function viewPlanner() {
+    if (!LIVE_USER) return viewDenied();
+    plMuat();
+    if (!PL_TAB.includes(f("pl.tab"))) state.filters["pl.tab"] = PL_TAB[0];
+    const tab = f("pl.tab"), list = plItem(), tiada = /^Tindakan/i.test(LD.err.planner || "");
+    const tabs = '<div class="pl-tabs" role="group" aria-label="Paparan Planner">' + PL_TAB.map((t, i) => '<button type="button" id="pl-tab-' + i + '" class="pl-tab" data-action="pl-tab" data-id="' + esc(t) + '" aria-pressed="' + (t === tab) + '">' + esc(t) + "</button>").join("") + "</div>";
+    return '<div class="pl">' + pageHead("Planner", "Jadual, tugasan dan projek SCE di satu tempat.", plBoleh() ? btn("+ Aktiviti Baharu", "pl-baru", "primary") : "") + tabs +
+      (tiada ? note("Aktiviti Planner akan aktif selepas backend dikemas kini. Projek, tugasan dan program di bawah ialah rekod sebenar.") : "") + plRalat(["program", "order", "tasks"].concat(tiada ? [] : ["planner"])) +
+      (PJ.err ? note("Maklumat tambahan projek tidak dapat dimuatkan: " + PJ.err) : "") + (plSedia() ? "" : '<p class="pl-muat small" role="status">Memuatkan rekod…</p>') +
+      ({ Overview: plOverview, Calendar: plKalendar, "Tasks & Activities": plSenarai, "Project Timeline": plTimeline }[tab])(list) + "</div>";
+  }
+
+  /* ---------- Overview ---------- */
+  const plMasa = (x) => (x.masa ? esc(x.masa) + (x.masaTamat ? "<small>" + esc(x.masaTamat) + "</small>" : "") : "<small>Sepanjang hari</small>");
+  const plBaris = (x, kiri, kanan) => '<li class="pl-baris pl-k-' + x.kat + '"><span class="pl-baris-kiri tnum">' + kiri + '</span><i class="pl-garis" aria-hidden="true"></i><div class="pl-baris-isi"><button type="button" class="pl-tajuk" data-action="pl-buka" data-id="' + esc(x.key) + '">' + esc(x.tajuk) + '</button><span class="small muted pl-sub"><span>' + esc(PL_KAT[x.kat]) + "</span>" +
+    [x.sub, x.lokasi, x.sumber === "projek" ? "" : x.projekNama, x.orangNama ? namaPapar(x.orangNama) : ""].filter(Boolean).map((s) => "<span>" + esc(s) + "</span>").join("") + "</span></div>" + (kanan || "") + "</li>";
+  /** Kemajuan projek. Signboard: bahan lengkap (sama dengan Dashboard); lain-lain: kemajuan modul Projects. */
+  function plKemajuan(p) {
+    if (p.asal === "order" && p.src.lengkap) { const b = sbBahan(p.src); return pct(b.filter((x) => x.ada).length, b.length); }
+    return p.kemajuan || 0;
+  }
+  function plOverview(list) {
+    const sedia = plSedia(), hari = [7, 14, 30].includes(+f("pl.hari")) ? +f("pl.hari") : 7;
+    const pjAktif = PL.projek.filter((p) => !["SELESAI", "BATAL"].includes(p.status)), tb = ((LD.tasks && LD.tasks.tasks) || []).filter((t) => !["COMPLETED", "CANCELLED"].includes(t.status));
+    const hariIni = plPada(list, TODAY).filter((x) => !x.batal), tujuh = list.filter((x) => plAkan(x, 7)), akan = list.filter((x) => plAkan(x, hari)), lewat = list.filter((x) => x.lewat);
+    const asal = { "pl.tab": "Tasks & Activities", "pl.kat": "Semua", "pl.orang": "", "pl.q": "" }, n = (v, ok) => (ok ? v : null);
+    const kpi = '<div class="pl-kpi">' +
+      ccKpi({ label: "Projek aktif", nilai: n(pjAktif.length, LD.program && LD.order && PJ.meta !== null), nada: "aksen", route: "projects", penapis: { "pj.status": "Aktif", "pj.jenis": "Semua", "pj.q": "" }, sub: "Program, signboard dan manual" }) +
+      ccKpi({ label: "7 hari akan datang", nilai: n(tujuh.length, sedia), nada: "info", route: "planner", penapis: Object.assign({}, asal, { "pl.st": "Akan datang" }), sub: "Aktiviti, program dan tarikh akhir" }) +
+      ccKpi({ label: "Tugasan terbuka", nilai: n(tb.length, LD.tasks), nada: "warn", route: "tasks", penapis: { "lt.view": "Semua", "lt.q": "" }, sub: "Belum selesai" }) +
+      ccKpi({ label: "Lewat", nilai: n(lewat.length, sedia), nada: lewat.length ? "bad" : "good", route: "planner", penapis: Object.assign({}, asal, { "pl.st": "Lewat" }), sub: "Tugasan, aktiviti dan sasaran projek" }) + "</div>";
+    const kad = (id, tajuk, kanan, isi) => '<section class="cc-kad" aria-labelledby="' + id + '"><div class="pl-kad-kepala"><h2 id="' + id + '">' + esc(tajuk) + "</h2>" + (kanan || "") + "</div>" + isi + "</section>";
+    const muat = (isi) => (sedia ? isi : ccRangka(4)), pergi = (tab, st, label) => '<button type="button" class="text-link small" data-action="pl-pergi" data-id="' + esc(tab) + '" data-b="' + esc(st) + '">' + esc(label) + "</button>";
+    const had = list.filter((x) => x.adaHad && x.terbuka && (x.lewat || (x.akhir <= plus(14) && (x.sumber !== "aktiviti" || x.kat === "SUBMISSION")))).sort((a, b) => a.akhir.localeCompare(b.akhir));
+    const beza = (x) => { const d = diffDays(x.akhir, TODAY); return d < 0 ? ["Lewat " + -d + " hari", "bad"] : d === 0 ? ["Hari ini", "warn"] : d === 1 ? ["Esok", "warn"] : [d + " hari lagi", d <= 3 ? "warn" : "neutral"]; };
+    const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date());
+    const projek = pjAktif.slice().sort((a, b) => (a.sasaran || "9").localeCompare(b.sasaran || "9") || (b.tarikh || "").localeCompare(a.tarikh || "")), c = plCur();
+    const tempoh = '<select id="pl-hari-pilih" class="inline-select pl-kecil" aria-label="Tempoh akan datang" data-change="filter" data-key="pl.hari">' + [7, 14, 30].map((d) => '<option value="' + d + '"' + (d === hari ? " selected" : "") + ">" + d + " hari</option>").join("") + "</select>";
+    return '<div class="dash-cc"><p class="pl-salam"><b>' + (hour < 12 ? "Selamat Pagi" : hour < 14 ? "Selamat Tengah Hari" : hour < 19 ? "Selamat Petang" : "Selamat Malam") + ", " + esc(namaPapar(LIVE_USER.nama || LIVE_USER.emel)) + '</b><span class="muted">' + plNamaHari(TODAY) + ", " + fmtDate(TODAY) + "</span></p>" + kpi +
+      '<div class="pl-tiga">' +
+      kad("pl-h1", "Hari Ini", "", muat(hariIni.length ? '<ul class="pl-senarai">' + hariIni.slice(0, 6).map((x) => plBaris(x, plMasa(x))).join("") + "</ul>" + (hariIni.length > 6 ? '<button type="button" class="pl-lagi" data-action="pl-hari" data-id="' + TODAY + '">+' + (hariIni.length - 6) + " lagi</button>" : "") : ccKosong("Tiada jadual hari ini."))) +
+      kad("pl-h2", MONTHS_FULL[+c.slice(5, 7) - 1] + " " + c.slice(0, 4), plNav("Bulan"), plBulan(list, true)) +
+      kad("pl-h3", "Akan Datang", tempoh, muat(akan.length ? '<ul class="pl-senarai">' + akan.slice(0, 6).map((x) => plBaris(x, "<b>" + +x.mula.slice(8, 10) + "</b><small>" + MONTHS[+x.mula.slice(5, 7) - 1] + "</small>")).join("") + "</ul>" + (akan.length > 6 ? pergi("Calendar", "Agenda", "+" + (akan.length - 6) + " lagi dalam Agenda") : "") : ccKosong("Tiada jadual dalam tempoh ini."))) + "</div>" +
+      '<div class="pl-dua">' +
+      kad("pl-h4", "Projek Aktif", pergi("Project Timeline", "", "Lihat timeline"), muat(projek.length ? '<ul class="pl-projek">' + projek.slice(0, 5).map((p) => '<li><button type="button" class="pl-tajuk" data-action="pj-buka" data-ref="' + esc(p.ref) + '">' + esc(p.nama) + '</button><span class="small muted">' + esc(PJ_JENIS[p.jenis] || p.jenis) + "</span>" + progress(plKemajuan(p), "") + "</li>").join("") + "</ul>" : ccKosong("Tiada projek aktif."))) +
+      kad("pl-h5", "Tarikh Akhir Terdekat", lewat.length ? pergi("Tasks & Activities", "Lewat", "Lihat yang lewat") : "", muat(had.length ? '<ul class="pl-had">' + had.slice(0, 5).map((x) => '<li class="pl-k-' + x.kat + '"><div><button type="button" class="pl-tajuk" data-action="pl-buka" data-id="' + esc(x.key) + '">' + esc(x.tajuk) + '</button><span class="small muted">' + esc(isoKeHbt(x.akhir)) + (x.orangNama ? " · " + esc(namaPapar(x.orangNama)) : "") + "</span></div>" + plBadge(beza(x)) + "</li>").join("") + "</ul>" : ccKosong("Tiada tarikh akhir dalam 14 hari."))) + "</div></div>";
+  }
+
+  /* ---------- Calendar ---------- */
+  const plCur = () => f("pl.cur") || TODAY;
+  const plNav = (v) => '<div class="pl-nav"><button type="button" class="icon-btn" id="pl-prev" data-action="pl-gerak" data-id="-1" data-b="' + v + '" aria-label="Sebelum">' + icon("left") + '</button><button type="button" class="icon-btn" id="pl-next" data-action="pl-gerak" data-id="1" data-b="' + v + '" aria-label="Selepas">' + icon("right") + "</button></div>";
+  const plCip = (x) => '<button type="button" class="pl-cip pl-k-' + x.kat + (x.batal ? " batal" : x.siap ? " siap" : "") + '" data-action="pl-buka" data-id="' + esc(x.key) + '"' + (x.src && x.src.bolehSunting ? ' draggable="true"' : "") + ' title="' + esc((x.masa ? x.masa + " " : "") + x.tajuk) + '">' + (x.masa ? '<span class="tnum">' + esc(x.masa) + "</span> " : "") + esc(x.tajuk) + "</button>";
+  function plBulan(list, mini) {
+    const c = plCur(), bulan = c.slice(0, 7), akhir = plTambah(plTambahBulan(c, 1), -1), hujung = plTambah(plIsnin(akhir), 6);
+    let h = '<div class="pl-bulan' + (mini ? " mini" : "") + '">' + PL_HARI.map((d) => '<div class="pl-dow">' + d + "</div>").join("");
+    for (let d = plIsnin(bulan + "-01"); d <= hujung; d = plTambah(d, 1)) {
+      const it = plPada(list, d), kat = unique(it.filter((x) => !x.batal).map((x) => x.kat));
+      h += '<div class="pl-sel' + (d.slice(0, 7) !== bulan ? " luar" : "") + (d === TODAY ? " kini" : "") + '" data-pl-hari="' + d + '"><button type="button" class="pl-no" data-action="pl-hari" data-id="' + d + '" aria-label="' + esc(plNamaHari(d) + ", " + fmtDate(d) + " · " + it.length + " jadual") + '"><span>' + +d.slice(8) + "</span></button>" +
+        '<span class="pl-titik" aria-hidden="true">' + kat.slice(0, 4).map((k) => '<i class="pl-k-' + k + '"></i>').join("") + "</span>" +
+        (mini ? "" : it.slice(0, 3).map(plCip).join("") + (it.length > 3 ? '<button type="button" class="pl-lagi" data-action="pl-hari" data-id="' + d + '" data-b="lagi">+' + (it.length - 3) + " lagi</button>" : "")) + "</div>";
+    }
+    return h + "</div>";
+  }
+  function plKalendar(semua) {
+    if (!["Bulan", "Minggu", "Agenda"].includes(f("pl.view"))) state.filters["pl.view"] = "Bulan";
+    const v = f("pl.view"), c = plCur(), list = plTapis(semua), a = v === "Minggu" ? plIsnin(c) : c, b = plTambah(a, v === "Minggu" ? 6 : 29);
+    const tajuk = v === "Bulan" ? MONTHS_FULL[+c.slice(5, 7) - 1] + " " + c.slice(0, 4) : plTarikhPendek(a) + " – " + plTarikhPendek(b) + " " + b.slice(0, 4);
+    let isi = "";
+    if (v === "Bulan") isi = plBulan(list, false);
+    else if (v === "Minggu") {
+      isi = '<div class="pl-minggu">';
+      for (let i = 0; i < 7; i++) { const d = plTambah(a, i), it = plPada(list, d); isi += '<div class="pl-sel' + (d === TODAY ? " kini" : "") + '" data-pl-hari="' + d + '"><button type="button" class="pl-no" data-action="pl-hari" data-id="' + d + '" aria-label="' + esc(plNamaHari(d) + ", " + fmtDate(d) + " · " + it.length + " jadual") + '"><small>' + PL_HARI[i] + "</small><span>" + +d.slice(8) + "</span></button>" + (it.map(plCip).join("") || '<span class="small muted pl-tiada" aria-hidden="true">—</span>') + "</div>"; }
+      isi += "</div>";
+    } else {
+      for (let d = a; d <= b; d = plTambah(d, 1)) { const it = plPada(list, d); if (it.length) isi += '<section class="pl-agenda-hari' + (d === TODAY ? " kini" : "") + '"><h3>' + plNamaHari(d) + ", " + fmtDate(d) + '</h3><ul class="pl-senarai">' + it.map((x) => plBaris(x, plMasa(x), x.statusHtml)).join("") + "</ul></section>"; }
+      if (!isi) isi = plSedia() ? empty("Tiada jadual dalam 30 hari ini untuk penapis yang dipilih.") : ccRangka(5);
+    }
+    return '<section class="panel dash-cc"><div class="pl-kal-kepala">' + plNav(v) + '<h2 class="pl-kal-tajuk" aria-live="polite">' + esc(tajuk) + "</h2>" + btn("Hari Ini", "pl-kini", "small") + '<span class="pl-jarak"></span>' + chips("pl.view", ["Bulan", "Minggu", "Agenda"]) + "</div>" + plPenapis(semua) + isi +
+      (v !== "Agenda" && plBoleh() ? '<p class="small muted pl-petua">Klik nombor tarikh untuk lihat atau tambah aktiviti. Aktiviti Planner boleh diseret ke tarikh lain.</p>' : "") + "</section>";
+  }
+  function plHariBuka(d) {
+    const it = plPada(plItem(), d);
+    openInfo({ title: plNamaHari(d) + ", " + fmtDate(d), actions: plBoleh() ? btn("+ Aktiviti", "pl-baru", "primary", ' data-b="' + d + '"') + " " : "",
+      body: '<div class="dash-cc">' + (it.length ? '<ul class="pl-senarai">' + it.map((x) => plBaris(x, plMasa(x), x.statusHtml)).join("") + "</ul>" : ccKosong("Tiada jadual pada hari ini.")) + "</div>" });
+  }
+
+  /* ---------- Tasks & Activities ---------- */
+  function plSenarai(semua) {
+    const pilihan = ["Terbuka", "Hari ini", "Akan datang", "Lewat", "Selesai", "Semua"]; if (!pilihan.includes(f("pl.st"))) state.filters["pl.st"] = "Terbuka";
+    const st = f("pl.st"), kata = f("pl.q").toLowerCase().split(/\s+/).filter(Boolean);
+    const padan = { Semua: () => true, Terbuka: (x) => x.terbuka, "Hari ini": (x) => !x.batal && x.mula <= TODAY && x.akhir >= TODAY, "Akan datang": (x) => plAkan(x, 7), Lewat: (x) => x.lewat, Selesai: (x) => x.siap }[st];
+    const list = plTapis(semua).filter((x) => padan(x) && kata.every((w) => [x.key, x.tajuk, x.projekNama, x.orangNama, x.lokasi, PL_KAT[x.kat]].join(" ").toLowerCase().includes(w)));
+    list.sort((a, b) => (["Selesai", "Semua"].includes(st) ? b.akhir.localeCompare(a.akhir) : a.akhir.localeCompare(b.akhir)));
+    const tarikh = (d) => '<span class="tnum">' + esc(isoKeHbt(d) || "—") + "</span>";
+    return '<section class="panel dash-cc">' + panelHead("Tasks & Activities", plSedia() ? list.length + " rekod" : "", "", "") + '<div class="toolbar">' + chips("pl.st", pilihan.map((x) => [x, x === "Akan datang" ? "7 hari akan datang" : x])) + searchBox("pl.q", "Cari tajuk, projek, orang, lokasi") + "</div>" + plPenapis(semua) +
+      table([
+        { h: "Aktiviti", r: (x) => '<button type="button" class="text-link" data-action="pl-buka" data-id="' + esc(x.key) + '">' + esc(x.tajuk) + "</button>" + (x.masa || x.lokasi ? '<br><span class="small muted">' + esc([x.masa, x.lokasi].filter(Boolean).join(" · ")) + "</span>" : "") },
+        { h: "Kategori", r: (x) => plKat(x.kat) },
+        { h: "Projek", r: (x) => (x.projek ? '<button type="button" class="text-link" data-action="pj-buka" data-ref="' + esc(x.projek) + '">' + esc(x.projekNama) + "</button>" : '<span class="muted">—</span>') },
+        { h: "Tarikh mula", r: (x) => tarikh(x.sumber === "tugasan" ? x.mulaAsal : x.mula) },
+        { h: "Tarikh akhir", r: (x) => (x.adaHad ? dueText(x.akhir, !x.terbuka) : tarikh(x.akhir)) },
+        { h: "Orang", r: (x) => esc(x.orangNama ? namaPapar(x.orangNama) : "—") },
+        { h: "Status", r: (x) => x.statusHtml }
+      ], list, plSedia() ? empty("Tiada rekod sepadan dengan penapis ini.") : ccRangka(5)) + "</section>";
+  }
+
+  /* ---------- Project Timeline ---------- */
+  const plTlMula = () => f("pl.pj.mula") || plTambahBulan(TODAY, -1);
+  function plTimeline(semua) {
+    ["pl.pj.st:Aktif", "pl.pj.jenis:Semua", "pl.pj.bulan:6"].forEach((x) => { const [k, v] = x.split(":"); if (!f(k)) state.filters[k] = v; });
+    const mula = plTlMula(), tamat = plTambah(plTambahBulan(mula, +f("pl.pj.bulan")), -1), jumlah = diffDays(tamat, mula) + 1, st = f("pl.pj.st"), jn = f("pl.pj.jenis"), sedia = plSedia();
+    const pos = (d) => Math.max(0, Math.min(100, (diffDays(d, mula) / jumlah) * 100)), dalam = (d) => d >= mula && d <= tamat, kiri = (d) => ' style="left:' + pos(d).toFixed(2) + '%"';
+    const baris = PL.projek.filter((p) => (st === "Semua" || (st === "Aktif" ? !["SELESAI", "BATAL"].includes(p.status) : p.status === "SELESAI")) && (jn === "Semua" || p.asal === { Program: "program", Signboard: "order", Manual: "manual" }[jn])).map((p) => {
+      const t = [p.tarikh, p.sasaran].filter(Boolean).sort();
+      return { p, a: t[0] || "", b: t[t.length - 1] || "", batu: semua.filter((x) => x.projek === p.ref && x.sumber !== "projek" && !x.batal) };
+    });
+    const nampak = baris.filter((x) => (x.a && x.a <= tamat && x.b >= mula) || x.batu.some((m) => dalam(m.akhir))).sort((x, y) => (x.a || "9").localeCompare(y.a || "9"));
+    const tanpa = baris.filter((x) => !x.a && !x.batu.length).length, luar = baris.length - tanpa - nampak.length;
+    let kepala = ""; for (let m = mula; m <= tamat; m = plTambahBulan(m, 1)) kepala += "<span" + kiri(m) + ">" + MONTHS[+m.slice(5, 7) - 1] + (m.slice(5, 7) === "01" || m === mula ? "<small> " + m.slice(0, 4) + "</small>" : "") + "</span>";
+    const label = { program: "Tarikh program", order: "Tarikh pasang", manual: "Tarikh mula" };
+    const satu = ({ p, a, b, batu }) => {
+      const k = plKemajuan(p), siap = p.status === "SELESAI", tempoh = a && a !== b;
+      const trek = tempoh && a <= tamat && b >= mula ? '<span class="pl-bar' + (siap ? " siap" : p.sasaran < TODAY && p.status !== "BATAL" ? " lewat" : "") + '" style="left:' + pos(a).toFixed(2) + "%;width:" + Math.max(1, pos(plTambah(b, 1)) - pos(a)).toFixed(2) + '%" title="' + esc(plJulat(a, b)) + '"><i style="width:' + Math.min(100, k) + '%"></i></span>'
+        : a && !tempoh && dalam(a) ? '<span class="pl-titik-besar"' + kiri(a) + ' title="' + esc((p.tarikh ? label[p.asal] : "Sasaran") + ": " + isoKeHbt(a)) + '"></span>' : "";
+      return '<li class="pl-tl"><div><button type="button" class="pl-tajuk" data-action="pj-buka" data-ref="' + esc(p.ref) + '">' + esc(p.nama) + '</button><span class="small muted pl-sub"><span>' + esc(PJ_JENIS[p.jenis] || p.jenis) + "</span><span><span>" + label[p.asal] + '</span>: <span class="tnum">' + esc(isoKeHbt(p.tarikh) || "—") + "</span></span><span><span>Sasaran</span>: " +
+        (p.sasaran ? '<span class="tnum">' + esc(isoKeHbt(p.sasaran)) + "</span>" : "<span>belum ditetapkan</span>") + '</span></span><div class="pl-tl-status">' + pjBadge(p.status) + progress(k, siap ? "good" : "") + '</div></div><div class="pl-tl-trek">' + (dalam(TODAY) ? '<i class="pl-kini"' + kiri(TODAY) + ' aria-hidden="true"></i>' : "") + trek +
+        batu.filter((m) => dalam(m.akhir)).map((m) => '<button type="button" class="pl-batu pl-k-' + m.kat + (m.siap ? " siap" : "") + '" data-action="pl-buka" data-id="' + esc(m.key) + '"' + kiri(m.akhir) + ' title="' + esc(PL_KAT[m.kat] + ": " + m.tajuk + " · " + isoKeHbt(m.akhir)) + '" aria-label="' + esc(PL_KAT[m.kat] + ": " + m.tajuk + ", " + isoKeHbt(m.akhir)) + '"></button>').join("") + "</div></li>";
+    };
+    const nav = '<div class="pl-nav"><button type="button" class="icon-btn" id="pl-tl-prev" data-action="pl-tl" data-id="-1" aria-label="Sebelum">' + icon("left") + '</button><button type="button" class="icon-btn" id="pl-tl-next" data-action="pl-tl" data-id="1" aria-label="Selepas">' + icon("right") + "</button></div>", bt = (d) => MONTHS[+d.slice(5, 7) - 1] + " " + d.slice(0, 4);
+    return '<section class="panel dash-cc"><div class="pl-kal-kepala">' + nav + '<h2 class="pl-kal-tajuk" aria-live="polite">' + esc(bt(mula) + " – " + bt(tamat)) + "</h2>" + btn("Hari Ini", "pl-tl", "small", ' data-id="0"') + '<span class="pl-jarak"></span>' + filterSelect("pl.pj.bulan", "Tempoh", [["3", "3 bulan"], ["6", "6 bulan"], ["12", "12 bulan"]]) + "</div>" +
+      '<div class="toolbar">' + chips("pl.pj.st", ["Aktif", "Selesai", "Semua"]) + '<span class="chips-sep" aria-hidden="true"></span>' + chips("pl.pj.jenis", ["Semua", "Program", "Signboard", "Manual"]) + "</div>" +
+      (!sedia ? ccRangka(6) : nampak.length ? '<div class="pl-tl-kepala" aria-hidden="true"><span></span><div>' + kepala + "</div></div><ul>" + nampak.map(satu).join("") + "</ul>" : empty("Tiada projek dalam tempoh dan penapis ini.")) +
+      (sedia ? '<p class="small muted pl-petua"><span>' + nampak.length + " projek dipapar</span>" + (luar ? " · <span>" + luar + " di luar tempoh ini</span>" : "") + (tanpa ? " · <span>" + tanpa + " tiada tarikh</span>" : "") + '</p><p class="small muted pl-legenda"><span><i class="pl-bar-c"></i><span>Tarikh hingga sasaran</span></span><span><i class="pl-titik-c"></i><span>Satu tarikh sahaja</span></span><span><i class="pl-batu-c"></i><span>Milestone: tugasan atau aktiviti projek</span></span></p>' : "") + "</section>";
+  }
+
+  /* ---------- Butiran, borang dan status aktiviti ---------- */
+  const plAktiviti = (id) => ((LD.planner && LD.planner.aktiviti) || []).find((a) => a.aktiviti_id === id);
+  function plGanti(a) { const l = LD.planner.aktiviti, i = l.findIndex((x) => x.aktiviti_id === a.aktiviti_id); if (i >= 0) l[i] = a; else l.push(a); }
+  function plMuatSemula() { LD.planner = null; LD.err.planner = null; liveLoad("planner"); }
+  function plBuka(key) {
+    const x = PL.item[key]; if (!x) { toast("Rekod tidak dijumpai. Muat semula dan cuba lagi."); return; }
+    return x.sumber === "tugasan" ? liveTaskOpen(key) : x.sumber === "projek" ? pjBuka(x.projek) : plButiran(key);
+  }
+  function plButiran(id) {
+    const a = plAktiviti(id); if (!a) return;
+    const pj = a.project_id ? pjCari(a.project_id) : null, boleh = a.statusBoleh || [];
+    openInfo({ title: a.tajuk, actions: a.bolehSunting ? btn("Sunting", "pl-sunting", "", ' data-id="' + esc(id) + '"') + " " : "",
+      body: detailList([["Status", plBadge(PL_STATUS[a.status] || [a.status, "neutral"])], ["Kategori", plKat(PL_KAT[a.kategori] ? a.kategori : "LAIN")],
+        ["Tarikh", '<span class="tnum">' + esc(plJulat(a.tarikh_mula, a.tarikh_akhir)) + "</span>"], ["Masa", a.masa_mula ? '<span class="tnum">' + esc(a.masa_mula + (a.masa_tamat ? " – " + a.masa_tamat : "")) + "</span>" : "Sepanjang hari"],
+        ["Orang bertanggungjawab", esc(namaPapar(a.nama.penerima))], ["Lokasi", esc(a.lokasi || "—")],
+        ["Projek", a.project_id ? '<button type="button" class="text-link" data-action="pj-buka" data-ref="' + esc(a.project_id) + '">' + esc(pj ? pj.nama : a.project_id) + "</button>" : "—"], ["Dicipta oleh", esc(namaPapar(a.nama.pencipta))],
+        ["Keterangan", a.keterangan ? esc(a.keterangan).replace(/\n/g, "<br>") : "—"], ["ID", '<span class="tnum small" id="pl-butiran-id">' + esc(id) + "</span>"]]) +
+        (boleh.length ? '<p class="sub-head" style="margin-top:16px">Tukar status</p><div class="chips" role="group">' + boleh.map((s) => '<button type="button" class="chip" data-action="pl-status" data-id="' + esc(id) + '" data-b="' + s + '" aria-pressed="' + (s === a.status) + '">' + esc(PL_STATUS[s][0]) + "</button>").join("") + "</div>" : "") });
+  }
+  async function plTukarStatus(id, status) {
+    const a = plAktiviti(id); if (!a || a.status === status) return;
+    let konflik = false;
+    try { const o = await LIVE.api("planner.status", { aktiviti_id: id, version: a.version, status }); plGanti(o.aktiviti); toast("Status disimpan."); }
+    catch (e) { toast(e.message); konflik = e.code === "KONFLIK"; }
+    const el = $("#pl-butiran-id"), dibuka = modal.open && el && el.textContent === id;
+    if (konflik) { if (dibuka) closeModal(); plMuatSemula(); } else if (dibuka) plButiran(id);
+    refresh();
+  }
+  const PL_MEDAN = ["tajuk", "kategori", "project_id", "tarikh_mula", "tarikh_akhir", "masa_mula", "masa_tamat", "lokasi", "penerima", "status", "keterangan"];
+  /** v = nilai awal (aktiviti sedia ada, atau isian yang gagal disimpan); ralat = mesej kegagalan tadi. */
+  function plBorang(v, ralat) {
+    if (!plBoleh()) return;
+    v = v || {};
+    const id = v.aktiviti_id || "", pj = v.project_id ? pjCari(v.project_id) : null;
+    const opt = (LD.planner.pengguna || []).map((u) => [u.emel, namaPapar(u.nama) + " (" + LIVE.roleLabel(u.role) + ")"]);
+    if (v.penerima && !opt.some((o) => o[0] === v.penerima)) opt.push([v.penerima, (v.nama && namaPapar(v.nama.penerima)) || v.penerima]);
+    openForm({ live: true, title: id ? "Sunting Aktiviti" : "Aktiviti Baharu", submit: id ? "Simpan" : "Cipta Aktiviti", intro: ralat ? '<p class="pl-ralat" role="alert">' + esc(ralat) + "</p>" : "", fields: [
+      { name: "tajuk", label: "Tajuk", required: true, full: true, maxlength: 200, value: v.tajuk || "" },
+      { name: "kategori", label: "Kategori", type: "select", required: true, options: [["", "Pilih kategori…"]].concat(PL_KAT_CIPTA.map((k) => [k, PL_KAT[k]])), value: v.kategori || "" },
+      { name: "penerima", label: "Orang bertanggungjawab", type: "select", required: true, options: opt, value: v.penerima || LIVE_USER.emel },
+      { name: "tarikh_mula", label: "Tarikh mula", type: "date", required: true, value: v.tarikh_mula || TODAY },
+      { name: "tarikh_akhir", label: "Tarikh akhir", type: "date", value: v.tarikh_akhir || "", help: "Kosong = sama dengan tarikh mula." },
+      { name: "masa_mula", label: "Masa mula (pilihan)", type: "time", value: v.masa_mula || "" },
+      { name: "masa_tamat", label: "Masa tamat (pilihan)", type: "time", value: v.masa_tamat || "" },
+      { name: "lokasi", label: "Lokasi (pilihan)", maxlength: 200, value: v.lokasi || "" },
+      { name: "status", label: "Status", type: "select", options: Object.keys(PL_STATUS).map((k) => [k, PL_STATUS[k][0]]), value: v.status || "DIRANCANG" },
+      { name: "projek", label: "Projek (pilihan)", full: true, maxlength: 250, value: pj ? pjLabel(pj) : v.project_id ? "[" + v.project_id + "]" : "" },
+      { name: "keterangan", label: "Keterangan", type: "textarea", full: true, maxlength: 2000, value: v.keterangan || "" }
+    ], onSubmit: async (d) => {
+      d.project_id = pjRefDariTeks(d.projek); delete d.projek;
+      if (id) { d.aktiviti_id = id; d.version = v.version; }
+      try { const o = await LIVE.api("planner.save", d); plGanti(o.aktiviti); toast(id ? "Aktiviti dikemas kini." : "Aktiviti dicipta."); refresh(); }
+      catch (e) {
+        if (e.code === "KONFLIK") { toast(e.message); plMuatSemula(); refresh(); }
+        else if (modal.open) toast(e.message); else plBorang(Object.assign({}, v, d), e.message || "Ralat."); // isian tidak hilang
+      }
+    } });
+    pjPemilih(modal.querySelector("[name=projek]"));
+  }
+  /** Seret aktiviti Planner ke tarikh lain: bilangan hari kekal. */
+  async function plPindah(id, ke) {
+    const a = plAktiviti(id), beza = diffDays(ke, PL.dari); if (!a || !a.bolehSunting || !beza) return;
+    const x = { aktiviti_id: id, version: a.version }; PL_MEDAN.forEach((k) => { x[k] = a[k]; });
+    x.tarikh_mula = plTambah(a.tarikh_mula, beza); x.tarikh_akhir = plTambah(a.tarikh_akhir, beza);
+    try { const o = await LIVE.api("planner.save", x); plGanti(o.aktiviti); toast("Dipindahkan ke " + plJulat(x.tarikh_mula, x.tarikh_akhir) + "."); }
+    catch (e) { toast(e.message); if (e.code === "KONFLIK") plMuatSemula(); }
+    refresh();
+  }
+  {
+    const sel = (ev) => ev.target.closest && ev.target.closest("[data-pl-hari]"), padam = (x) => document.querySelectorAll(".pl-sel.lepas").forEach((s) => { if (s !== x) s.classList.remove("lepas"); });
+    document.addEventListener("dragstart", (ev) => { const c = ev.target.closest && ev.target.closest(".pl-cip[draggable]"); if (!c) return; PL.seret = c.dataset.id; PL.dari = sel(ev).dataset.plHari; ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", c.dataset.id); });
+    document.addEventListener("dragend", () => { PL.seret = ""; padam(); });
+    document.addEventListener("dragover", (ev) => { if (!PL.seret) return; const s = sel(ev); padam(s); if (s) { ev.preventDefault(); s.classList.add("lepas"); } });
+    document.addEventListener("drop", (ev) => { const s = PL.seret && sel(ev); if (!s) return; ev.preventDefault(); const id = PL.seret; PL.seret = ""; padam(); plPindah(id, s.dataset.plHari); });
+  }
+
   /* ========== Router ========== */
   /* Core Scope v1.0 (P1-4): enam modul utama + Tetapan berasingan.
    * Laluan lama (workspace, programs, dbkl, analytics, notifications) dikekalkan tetapi tidak dipaparkan dalam sidebar.
@@ -4199,7 +4468,7 @@
     return '<div class="toolbar ops-tabs" aria-label="Kategori operasi">' + chips("ops.tab", tabs) + "</div>" + (f("ops.tab") === "dbkl" ? viewDbkl() : viewPrograms());
   }
   const NAV = [
-    ["Modul", [["dashboard", "Dashboard", viewDashboard], ["projects", "Projects", viewProjects], ["tasks", "Tasks", viewTasks], ["operations", "Operations", viewOperations], ["finance", "Finance", viewFinance], ["documents", "Documents", viewDocuments], ["rujukan", "No. Rujukan", viewRujukan], ["payroll", "Slip Gaji", viewPayroll], ["quotation", "Quotation", viewQuotation]]],
+    ["Modul", [["dashboard", "Dashboard", viewDashboard], ["planner", "Planner", viewPlanner], ["projects", "Projects", viewProjects], ["tasks", "Tasks", viewTasks], ["operations", "Operations", viewOperations], ["finance", "Finance", viewFinance], ["documents", "Documents", viewDocuments], ["rujukan", "No. Rujukan", viewRujukan], ["payroll", "Slip Gaji", viewPayroll], ["quotation", "Quotation", viewQuotation]]],
     ["Tetapan", [["access", "Pengguna & Akses", viewAccess], ["staff", "Direktori Staf", viewStaff], ["settings", "Tetapan Sistem", viewSettings]]]
   ];
   const NAV_SOROK = ["finance"];
@@ -4427,6 +4696,21 @@
       location.hash = "#dashboard"; location.reload();
     },
     "live-reload"(el) { const k = el.dataset.kind; LD[k] = null; LD.err[k] = null; liveLoad(k); refresh(); },
+    "pl-tab"(el) { state.filters["pl.tab"] = el.dataset.id; refresh(); },
+    "pl-pergi"(el) {
+      const t = el.dataset.id, st = el.dataset.b;
+      Object.assign(state.filters, { "pl.tab": t, "pl.kat": "Semua", "pl.orang": "", "pl.q": "" });
+      if (t === "Calendar") Object.assign(state.filters, { "pl.view": st, "pl.cur": TODAY }); else if (st) state.filters["pl.st"] = st;
+      refresh(); window.scrollTo(0, 0);
+    },
+    "pl-gerak"(el) { const n = +el.dataset.id, v = el.dataset.b, c = plCur(); state.filters["pl.cur"] = v === "Bulan" ? plTambahBulan(c, n) : plTambah(c, n * (v === "Minggu" ? 7 : 30)); refresh(); },
+    "pl-kini"() { state.filters["pl.cur"] = TODAY; refresh(); },
+    "pl-tl"(el) { const n = +el.dataset.id; state.filters["pl.pj.mula"] = n ? plTambahBulan(plTlMula(), n * Math.round(+f("pl.pj.bulan") / 2)) : ""; refresh(); },
+    "pl-hari"(el) { plHariBuka(el.dataset.id); },
+    "pl-buka"(el) { return plBuka(el.dataset.id); },
+    "pl-baru"(el) { plBorang(el.dataset.b ? { tarikh_mula: el.dataset.b } : null); },
+    "pl-sunting"(el) { plBorang(plAktiviti(el.dataset.id)); },
+    "pl-status"(el) { return plTukarStatus(el.dataset.id, el.dataset.b); },
     "live-detail"(el) { openLiveDetail(el.dataset.kunci); },
     "live-order"(el) { openLiveOrder(el.dataset.id); },
     "sb-borang"(el) { sbBorang(el.dataset.id || ""); },
@@ -4480,7 +4764,7 @@
       const r = el.dataset.route; if (!r || !canRoute(r)) return;
       const k = (el.dataset.key || "").split("|"), v = (el.dataset.val || "").split("|");
       k.forEach((x, i) => { if (x) state.filters[x] = v[i] || ""; });
-      location.hash = "#" + r;
+      navigate(r); // laluan sama (Planner): lukis semula terus
     },
     "akh-borang"(el) { akhBorang({ tetuan: el.dataset.tetuan || "", jprb: el.dataset.jprb || "", tarikh: el.dataset.tarikh || "" }); },
     "rj-reload"() { rjReload(); },
