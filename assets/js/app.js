@@ -781,6 +781,18 @@
     setTimeout(ulang, 400);
   }
   /** Butang tambahan (D3–D5 kekal dalam liveDashboard). Setiap satu guna tindakan sedia ada + kebenaran yang server pulangkan. */
+  /** Kad Video SCE (16/12/2026, pemilik): dokumen kategori "Video" daripada docs.list. Semua role menonton; SA/MG menambah. */
+  let ccVideoLama = null;
+  function ccVideo() {
+    if (!DK.list && !DK.err) dkLoad();
+    const semua = DK.list || ccVideoLama; if (!semua || !dkKat().includes("Video")) return "";
+    ccVideoLama = semua;
+    const v = semua.filter((d) => d.kategori === "Video" && !d.tersembunyi).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)), urus = DK.bolehTambah && dkUrus(), HAD = 6; // susunan ikut masa ditambah
+    if (!v.length && !urus) return "";
+    const kad = (d) => '<button type="button" class="cc-video" data-action="dk-lihat" data-id="' + esc(d.doc_id) + '"><span class="cc-video-muka" aria-hidden="true"><i></i></span><span class="cc-video-tajuk">' + esc(d.tajuk) + "</span></button>";
+    return '<section class="dash-cc cc-blok cc-seksyen" aria-labelledby="cc-video-t">' + ccSeksyen("cc-video-t", "Video SCE", "Klik untuk tonton.", (v.length > HAD ? ccPergiBtn("Lihat semua", "documents", { "dk.kat": "Video", "dk.q": "", "dk.ruj": "" }) : "") + (urus ? btn("+ Tambah video", "dk-video", "small") : "")) +
+      (v.length ? '<div class="cc-video-grid">' + v.slice(0, HAD).map(kad).join("") + "</div>" : '<div class="cc-kad"><p class="small muted">Belum ada video. Muat naik video ke Google Drive, kemudian tambah pautannya di sini.</p></div>') + "</section>";
+  }
   function ccQuickTambahan() {
     const q = [];
     if (PJ.bolehUrus && !PJ.tiada) q.push(btn("+ Projek Baharu", "pj-baru"));
@@ -1050,7 +1062,7 @@
     const operasi = ccOperasi(viewer); // E (D12–D16); liveOpsSummary() kekal tersedia tetapi tidak lagi dipanggil di sini
     quick.push('<a class="btn" href="#operations">Buka Operations</a>');
     return '<section class="banner" aria-labelledby="welcome"><p class="banner-eyebrow">' + dayName + ", " + fmtDate(TODAY) + " · Sri Cheras Enterprise · " + esc(LIVE.roleLabel(u.role)) + (u.jawatan ? " · " + esc(u.jawatan) : "") + '</p><h1 id="welcome">' + greet + ", " + esc(namaPapar(u.nama || u.emel)) + '</h1><p class="lead">' + lead + "</p>" +
-      '<div class="quick"><h2>Quick Actions</h2><div class="quick-row">' + quick.join("") + "</div></div></section>" + kpiCc + tugasanPanel + operasi + (viewer ? "" : ccPasukan() + ccAktiviti());
+      '<div class="quick"><h2>Quick Actions</h2><div class="quick-row">' + quick.join("") + "</div></div></section>" + ccVideo() + kpiCc + tugasanPanel + operasi + (viewer ? "" : ccPasukan() + ccAktiviti());
   }
   const viewDashboard = () => (LIVE_USER ? liveDashboard() : ({ executive: dashExecutive, management: dashManagement, pm: dashPm, staff: dashStaff, viewer: dashViewer }[POLICY.dashboard])());
 
@@ -2605,10 +2617,10 @@
    * Tanpa login (?demo=1): PRATONTON sahaja, rekod dalam memori tab ini, tiada apa disimpan. */
   const DK = { list: null, kategori: null, bolehTambah: false, bolehPaparSemula: false, err: null, busy: false };
   const DK_KAT = ["Surat Jemputan", "Surat", "Laporan", "Quotation / Invois", "Signboard Laman Web", "Keratan Akhbar",
-    "Surat Arahan Kaedah 3 DBKL", "Surat Submit Deraf + Acknowledgement", "Deraf", "Signboard Tapak Cadangan DBKL", "Surat Jawapan Kaedah 3 DBKL", "Surat Submit Laporan + Acknowledgement", "Iklan Akhbar Softcopy"]; // 16/12/2026: 7 bahan Fail Signboard. 24/11/2026: Lukisan, Gambar, Kontrak, Lain-lain dibuang; 25/11/2026: 2 kategori Fail Signboard
+    "Surat Arahan Kaedah 3 DBKL", "Surat Submit Deraf + Acknowledgement", "Deraf", "Signboard Tapak Cadangan DBKL", "Surat Jawapan Kaedah 3 DBKL", "Surat Submit Laporan + Acknowledgement", "Iklan Akhbar Softcopy", "Video"]; // 16/12/2026: 7 bahan Fail Signboard. 24/11/2026: Lukisan, Gambar, Kontrak, Lain-lain dibuang; 25/11/2026: 2 kategori Fail Signboard
   const dkKat = () => (DK.kategori || DK_KAT).filter((k) => DK_KAT.includes(k));
   const DK_MAKS_PDF = 5 * 1024 * 1024;
-  const dkCaraLalai = (kat) => (kat === "Laporan" ? "PAUTAN" : "PDF"); // Keputusan pemilik: Laporan guna pautan Canva; surat jemputan dll. PDF
+  const dkCaraLalai = (kat) => (kat === "Laporan" || kat === "Video" ? "PAUTAN" : "PDF"); // Keputusan pemilik: Laporan guna pautan Canva; surat jemputan dll. PDF
   const DK_RUJ = { UMUM: "Umum (syarikat)", PROJEK: "Projek", PROGRAM: "Program / Sesi", SIGNBOARD: "Order Signboard", TUGASAN: "Tugasan" };
   const dkRujTeks = (d) => { if (d.rujukan_jenis === "PROJEK") { const x = typeof pjCari === "function" && LD.program ? pjCari(d.rujukan) : null; return "Projek · " + (x ? x.nama : d.rujukan); } return (DK_RUJ[d.rujukan_jenis] || "Umum") + (d.rujukan ? " · " + d.rujukan : ""); };
   const DK_JENIS = { CANVA_EMBED: ["Canva", "Preview dalam app"], CANVA: ["Canva", "Buka di Canva"], DRIVE: ["Google Drive", "Preview dalam app"], DRIVE_FOLDER: ["Folder Drive", "Preview dalam app"], GOOGLE_DOC: ["Google Docs", "Preview dalam app"], LINK: ["Pautan", "Buka pautan"], PDF: ["PDF", "Preview dalam app"], QUOTATION: ["Quotation", "Buka quotation"] };
@@ -2690,7 +2702,7 @@
     (LD.program || []).forEach((p) => opsRuj.push([p.noFail, p.tetuan].filter(Boolean).join(" · ")));
     ((LD.tasks && LD.tasks.tasks) || []).forEach((t) => opsRuj.push(t.task_id + " · " + t.title));
     const fields = [
-      { name: "kategori", label: "Kategori", type: "select", required: true, options: [["", "Pilih kategori…"]].concat(dkKat(), ada && !DK_KAT.includes(d.kategori) ? [d.kategori] : []), value: ada ? d.kategori : katPra || "" },
+      { name: "kategori", label: "Kategori", type: "select", required: true, options: [["", "Pilih kategori…"]].concat(dkKat().filter((k) => k !== "Video" || dkUrus()), ada && !DK_KAT.includes(d.kategori) ? [d.kategori] : []), value: ada ? d.kategori : katPra || "" },
       { name: "tajuk", label: "Tajuk dokumen", required: true, maxlength: 150, value: ada ? d.tajuk : "" },
       { name: "cara", label: "Cara simpan", type: "select", full: true, options: [["PDF", "Muat naik fail PDF (maks 5 MB)"], ["PAUTAN", "Pautan Canva / Google Drive"]], value: ada ? (d.jenis === "PDF" ? "PDF" : "PAUTAN") : katPra ? dkCaraLalai(katPra) : "PDF" },
       { name: "fail", label: ada && d.jenis === "PDF" ? "Fail PDF (pilih hanya jika mahu ganti)" : "Fail PDF", type: "file", full: true, help: ada && d.nama_fail ? "Fail semasa: " + d.nama_fail : ada ? "" : "Boleh pilih beberapa PDF sekali gus. Maks 5 MB setiap satu." },
@@ -2759,12 +2771,15 @@
     bahasaEl.forEach((el) => { el.setAttribute("accept", "application/pdf,.pdf"); el.multiple = true; });
     if (failEl) { failEl.setAttribute("accept", "application/pdf,.pdf"); failEl.multiple = !ada; }
     const kemasCara = () => {
+      const video = katEl.value === "Video"; if (video) caraEl.value = "PAUTAN"; // video: pautan sahaja (fail terlalu besar)
+      caraEl.closest(".field").hidden = video;
       const pdf = caraEl.value === "PDF";
       const tiga = pdf && !ada && katEl.value === KAT_SOFTCOPY; // medan tersembunyi tidak dibaca semasa simpan
       failEl.closest(".field").hidden = !pdf || tiga; bahasaEl.forEach((el) => { el.closest(".field").hidden = !tiga; }); u.closest(".field").hidden = pdf; u.required = !pdf;
     };
     caraEl.addEventListener("change", kemasCara);
     if (!ada) katEl.addEventListener("change", () => { if (katEl.value) { caraEl.value = dkCaraLalai(katEl.value); kemasCara(); } });
+    else katEl.addEventListener("change", kemasCara);
     kemasCara();
     const rjEl = modal.querySelector("[name=rujukan_jenis]"), rEl = modal.querySelector("[name=rujukan]");
     if (rEl && opsRuj.length) {
@@ -2793,17 +2808,18 @@
     const p = dkKenal(d.url), j = DK_JENIS[d.jenis] || DK_JENIS.LINK;
     const buka = p ? '<a class="btn primary" href="' + esc(d.url) + '" target="_blank" rel="noopener noreferrer">' + (d.jenis && d.jenis.indexOf("CANVA") === 0 ? "Buka di Canva ↗" : "Buka di tab baharu ↗") + "</a> " : "";
     const ubah = d.bolehUbah ? btn("Ubah", "dk-ubah", "", ' data-id="' + esc(d.doc_id) + '"') + " " + (d.tersembunyi ? "" : btn("Sorok", "dk-sorok", "", ' data-id="' + esc(d.doc_id) + '"')) + " " : "";
+    const video = d.kategori === "Video", salin = video ? btn("Salin pautan", "dk-salin", "", ' data-id="' + esc(d.doc_id) + '"') + " " : "";
     const papar = d.tersembunyi && DK.bolehPaparSemula ? btn("Papar semula", "dk-sorok", "", ' data-id="' + esc(d.doc_id) + '" data-papar="1"') + " " : "";
     let badan;
     if (p && p.embed) {
-      badan = '<div class="dk-bingkai' + (d.jenis === "CANVA_EMBED" ? " dk-canva" : "") + '"><iframe src="' + esc(p.embed) + '" title="' + esc(d.tajuk) + '" loading="lazy" allow="fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"></iframe></div>' +
+      badan = '<div class="dk-bingkai' + (video ? " dk-video" : d.jenis === "CANVA_EMBED" ? " dk-canva" : "") + '"><iframe src="' + esc(p.embed) + '" title="' + esc(d.tajuk) + '" loading="lazy" allow="fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"></iframe></div>' +
         '<p class="small muted" style="margin-top:8px">' + (d.jenis === "CANVA_EMBED" ? "Preview Canva (embed). Design ini boleh dilihat oleh sesiapa yang ada pautan." : "Jika preview kosong atau minta log masuk: log masuk Google dengan akaun yang ada akses ke fail ini, atau minta pemilik fail berkongsi dengan emel anda.") + "</p>";
     } else {
       badan = '<div class="dk-pautan-kad"><span class="dk-logo">' + esc(j[0]) + "</span><div><strong>" + esc(d.tajuk) + '</strong><p class="small muted dk-url">' + esc(d.url) + "</p>" +
         (d.jenis === "CANVA" ? '<p class="small">Preview dalam app belum aktif untuk design ini. Untuk aktifkan: buka design di Canva → <b>Share</b> → <b>More</b> → <b>Embed</b> → salin <b>Smart embed link</b>, kemudian Ubah dokumen ini dan tampal pautan itu.</p>' : "") + "</div></div>";
     }
     const info = '<dl class="dk-info"><dt>Kategori</dt><dd>' + esc(d.kategori) + "</dd><dt>Dipaut kepada</dt><dd>" + esc(dkRujTeks(d)) + "</dd><dt>Ditambah oleh</dt><dd>" + esc(namaPapar(d.oleh || "—")) + " · " + esc(dkTarikh(d.created_at)) + "</dd>" + (d.catatan ? "<dt>Catatan</dt><dd>" + esc(d.catatan).replace(/\n/g, "<br>") + "</dd>" : "") + "</dl>";
-    openInfo({ title: d.doc_id + " · " + d.tajuk, body: badan + info, actions: papar + ubah + buka });
+    openInfo({ title: video ? d.tajuk : d.doc_id + " · " + d.tajuk, body: badan + info, actions: papar + ubah + salin + buka });
     modal.classList.add("modal-slip"); modal.addEventListener("close", () => modal.classList.remove("modal-slip"), { once: true });
   }
 
@@ -5028,6 +5044,11 @@
     "dk-reload"() { dkReload(); },
     "dk-tambah"() { dkBorang(null); },
     "dk-lihat"(el) { dkLihat(el.dataset.id); },
+    "dk-video"() { dkBorang(null, "", "Video"); },
+    async "dk-salin"(el) {
+      const d = (DK.list || []).find((x) => x.doc_id === el.dataset.id); if (!d) return;
+      try { await navigator.clipboard.writeText(d.url); toast("Pautan disalin. Pastikan penerima ada akses kepada fail."); } catch (e) { window.prompt("Salin pautan ini:", d.url); }
+    },
     "dk-ubah"(el) { dkBorang((DK.list || []).find((x) => x.doc_id === el.dataset.id)); },
     "dk-sorok"(el) { dkSorok(el.dataset.id, !!el.dataset.papar); },
     "dk-quo"(el) { closeModal(); location.hash = "#quotation"; qtBuka(el.dataset.id); },

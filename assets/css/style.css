@@ -1439,3 +1439,21 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
 .sb-st-sel { display: inline-grid; justify-items: start; gap: 6px; }
 .sb-btn-selesai { border-color: var(--good); color: var(--good); white-space: nowrap; }
 .sb-btn-selesai:hover { background: var(--good-tint); border-color: var(--good); color: var(--good); }
+
+/* Dashboard: kad Video SCE (16/12/2026) */
+.cc-video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s4); }
+.dk-bingkai.dk-video { height: auto; aspect-ratio: 16 / 9; }
+.cc-video { display: flex; flex-direction: column; width: 100%; padding: 0; text-align: left; font: inherit; color: var(--cc-slate); background: var(--cc-surface); border: 1px solid var(--cc-garis); border-radius: var(--cc-r); overflow: hidden; cursor: pointer; }
+.cc-video:hover { border-color: var(--cc-aksen); }
+.cc-video-muka { flex: none; width: 100%; display: grid; place-items: center; height: 120px; background: var(--cc-navy); }
+.cc-video-muka i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--teal-solid); }
+.cc-video-muka i::after { content: ""; margin-left: 4px; border-left: 15px solid #fff; border-top: 9px solid transparent; border-bottom: 9px solid transparent; }
+.cc-video-tajuk { display: block; padding: var(--s3) var(--s4); font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 640px) { /* telefon: baris ringkas supaya Petunjuk Utama tidak jauh ke bawah */
+  .cc-video-grid { gap: var(--s2); }
+  .cc-video { flex-direction: row; align-items: stretch; }
+  .cc-video-muka { width: 88px; height: auto; min-height: 64px; }
+  .cc-video-muka i { width: 34px; height: 34px; }
+  .cc-video-muka i::after { border-left-width: 11px; border-top-width: 7px; border-bottom-width: 7px; margin-left: 3px; }
+  .cc-video-tajuk { align-self: center; }
+}

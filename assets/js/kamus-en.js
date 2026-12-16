@@ -160,6 +160,9 @@ window.SCE_KAMUS_EN = {
   "Fail PDF Bahasa Melayu": "PDF File, Malay", "Fail PDF Bahasa Inggeris": "PDF File, English", "Fail PDF Bahasa Cina": "PDF File, Chinese", "Lepaskan PDF ke ruang bahasa yang betul dalam borang ini.": "Drop the PDF into the correct language space in this form.",
   "Aktiviti dibuang.": "Activity removed.",
   "Batal selesai": "Undo completed", "Ditanda oleh": "Marked by", "Fail ditanda Selesai.": "File marked completed.", "Tanda Selesai dibatalkan.": "Completed mark removed.",
+  "Video": "Video", "Video SCE": "SCE videos", "Klik untuk tonton.": "Click to watch.", "+ Tambah video": "+ Add video", "+ Video": "+ Video", "Salin pautan": "Copy link",
+  "Belum ada video. Muat naik video ke Google Drive, kemudian tambah pautannya di sini.": "No videos yet. Upload the video to Google Drive, then add its link here.",
+  "Pautan disalin. Pastikan penerima ada akses kepada fail.": "Link copied. Make sure the recipient has access to the file.",
   /* Resit */
   "Resit": "Receipts", "Simpan resit fizikal dalam sistem.": "Keep physical receipts in the system.", "+ Resit Baharu": "+ New Receipt", "Resit Baharu": "New Receipt", "Sunting Resit": "Edit Receipt", "Simpan Resit": "Save Receipt", "+ Resit seterusnya": "+ Next receipt",
   "Jumlah dalam senarai": "Total in list", "Cari kedai, projek, catatan atau jumlah": "Search shop, project, note or amount", "Semua bulan": "All months", "Minyak / tol": "Fuel / toll", "Makan": "Meals", "Bahan": "Materials", "Cetakan": "Printing",
