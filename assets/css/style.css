@@ -1434,3 +1434,8 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
 .rs-lihat figure { margin: 0; }
 .rs-lihat figcaption { display: flex; justify-content: center; gap: var(--s2); margin-top: var(--s2); }
 .rs-lihat .foto-penuh { max-height: 60vh; }
+
+/* Fail Signboard: tanda Selesai walaupun kelengkapan tidak cukup (16/12/2026) */
+.sb-st-sel { display: inline-grid; justify-items: start; gap: 6px; }
+.sb-btn-selesai { border-color: var(--good); color: var(--good); white-space: nowrap; }
+.sb-btn-selesai:hover { background: var(--good-tint); border-color: var(--good); color: var(--good); }

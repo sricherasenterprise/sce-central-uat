@@ -950,7 +950,7 @@
     return '<button type="button" class="btn small" data-action="cc-pergi" data-route="' + esc(route) + '" data-key="' + esc(k.join("|")) + '" data-val="' + esc(k.map((x) => penapis[x]).join("|")) + '">' + esc(label) + "</button>";
   };
   const ccBila = (iso) => { const n = diffDays(iso, TODAY); return (n === 0 ? "Hari ini" : n === 1 ? "Esok" : "Dalam " + n + " hari") + " · " + isoKeHbt(iso); };
-  const ccSbBelumLengkap = (o) => sbBelum(o).length > 0; // sama dengan DBKL → Belum lengkap
+  const ccSbBelumLengkap = (o) => sbKurang(o); // sama dengan DBKL → Belum lengkap
   function ccAmaranSenarai() {
     const staf = LIVE_USER.role === "STAFF", t = (LD.tasks && LD.tasks.tasks) || [], out = [];
     // 1. Tugasan lewat, paling lama dahulu (skop role ditapis server)
@@ -1445,6 +1445,22 @@
   const katDok = (d) => (/^Keratan Akhbar \(/.test(d.kategori) ? "Keratan Akhbar" : d.kategori);
   const sbBahan = (o) => SB_BAHAN.filter((b) => o.lengkap && o.lengkap[b.k] !== undefined && o.lengkap[b.k] !== null).map((b) => Object.assign({ ada: o.lengkap[b.k] }, b));
   const sbBelum = (o) => sbBahan(o).filter((b) => !b.ada);
+  /** Masih perlu tindakan: bahan belum cukup DAN fail belum ditanda Selesai. */
+  const sbKurang = (o) => o.status !== "SELESAI" && sbBelum(o).length > 0;
+  /** 16/12/2026 (pemilik): fail boleh ditanda Selesai walaupun kelengkapan tidak cukup. Hanya jika backend menyokong (selesaiTanda). */
+  function sbStatusHtml(o) {
+    const k = o.selesaiTanda; if (k === undefined || (!k && o.status === "SELESAI")) return sbBadge(o);
+    const b = (siap, label, cls) => '<button type="button" class="btn small ' + cls + '" data-action="sb-selesai" data-id="' + esc(o.id) + '" data-siap="' + siap + '" aria-label="' + esc(label + " " + o.id) + '">' + (siap ? "✓ " : "") + "<span>" + esc(label) + "</span></button>";
+    return '<span class="sb-st-sel">' + sbBadge(o) + (k ? '<span class="small muted"><span>Ditanda oleh</span> <span data-no-tr>' + esc(namaPapar(k.oleh || "—")) + "</span></span>" + b(0, "Batal selesai", "") : b(1, "Selesai", "sb-btn-selesai")) + "</span>";
+  }
+  async function sbSelesai(id, siap) {
+    const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
+    const belum = sbBelum(o).map((b) => b.nama);
+    if (!window.confirm(siap ? "Tanda fail ini sebagai Selesai?\n\n" + id + " · " + o.tetuan + (belum.length ? "\n\nBelum ada:\n- " + belum.join("\n- ") : "") + "\n\nFail masih boleh dikemas kini, dan tanda ini boleh dibatalkan." : "Batalkan tanda Selesai untuk " + id + " · " + o.tetuan + "?\n\nStatus akan kembali mengikut kelengkapan.")) return;
+    try { await LIVE.api("signboard.selesai", { sb_id: id, siap: siap }); } catch (e) { toast(e.message || "Ralat."); return; }
+    toast(siap ? "Fail ditanda Selesai." : "Tanda Selesai dibatalkan.");
+    sbSegar(() => { const x = LD.order.find((y) => y.id === id), el = document.getElementById("sb-status-fail"); if (x && el && el.dataset.id === id) sbKemasTanda(x); });
+  }
   /** Ringkasan kelengkapan: kiraan + nama bahan yang belum ada. */
   function sbTanda(o, panjang) {
     const semua = sbBahan(o); if (!semua.length) return '<span class="muted small">—</span>';
@@ -1473,7 +1489,7 @@
   function sbKemasTanda(o) {
     sbBahan(o).forEach((b) => { const x = modal.querySelector('[data-sb-ikon="' + b.k + '"]'); if (x) x.innerHTML = sbIkon(b.ada); });
     const t = modal.querySelector(".sb-ringkas"); if (t) t.outerHTML = sbTanda(o, true);
-    const s = document.getElementById("sb-status-fail"); if (s) s.innerHTML = sbBadge(o);
+    const s = document.getElementById("sb-status-fail"); if (s) s.innerHTML = sbStatusHtml(o);
   }
   /** 15/12/2026 (pemilik): 3A boleh tanda keratan akhbar selesai tanpa scan / muat naik PDF. Hanya jika backend menyokong (akhbarTanda). */
   function sbAkhbarHtml(o) {
@@ -1509,7 +1525,7 @@
     const gate = liveGate("order"); if (gate) return pageHead("DBKL Signboard", "Fail signboard Kaedah 3A dan 3B.") + gate;
     if (!f("sb.st")) state.filters["sb.st"] = "Semua";
     const kata = f("sb.q").toLowerCase().split(/\s+/).filter(Boolean), st = f("sb.st");
-    const belumLengkap = (o) => sbBelum(o).length > 0;
+    const belumLengkap = sbKurang;
     const all = LD.order.filter((o) => (st === "Semua" || (st === "Aktif" ? o.status !== "SELESAI" : st === "Selesai" ? o.status === "SELESAI" : belumLengkap(o))) &&
       kata.every((w) => [o.id, o.tetuan, o.rujukanJprb, o.kaedah, o.lokasi, o.tajuk].join(" ").toLowerCase().includes(w)));
     return pageHead("DBKL Signboard", "Satu fail untuk setiap signboard: gambar, surat, deraf, signboard dan akhbar di satu tempat. " + liveStamp("order"),
@@ -1522,14 +1538,14 @@
         { h: "JPRB", r: (o) => esc(o.rujukanJprb || "—") },
         { h: "Kaedah", r: (o) => esc(o.kaedah || "—") },
         { h: "Kelengkapan", r: (o) => sbTanda(o) },
-        { h: "Status", r: (o) => sbBadge(o) }
+        { h: "Status", r: (o) => sbStatusHtml(o) }
       ].concat(LD.sbPadam ? [{ h: "", r: (o) => '<button type="button" class="btn btn-bahaya small" data-action="sb-padam" data-id="' + esc(o.id) + '" aria-label="Buang fail ' + esc(o.id) + '" title="Buang fail signboard">' + icon("trash") + "</button>" }] : []), all, empty(LD.order.length ? "Tiada fail sepadan." : "Belum ada fail signboard. Klik + Fail Signboard untuk mula.")) + "</section>";
   }
   function openLiveOrder(id) {
     const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
     if (!LD.program && !LD.err.program) liveLoad("program"); // perlu untuk pautan dokumen ke projek
     openInfo({ title: o.id + " · " + (o.tetuan || ""), body: detailList([["Tetuan", esc(o.tetuan || "—")], ["No. Rujukan JPRB", esc(o.rujukanJprb || "—")], ["Kaedah", esc(o.kaedah || "—")],
-        ["Tarikh pasang", esc(o.tarikhOrder || "—")], ["Lokasi", esc(o.lokasi || "—")], ["Status", '<span id="sb-status-fail">' + sbBadge(o) + "</span>"], ["Kelengkapan", sbTanda(o, true)], ["Didaftar oleh", esc(o.staf || "—")]]) +
+        ["Tarikh pasang", esc(o.tarikhOrder || "—")], ["Lokasi", esc(o.lokasi || "—")], ["Status", '<span id="sb-status-fail" data-id="' + esc(o.id) + '">' + sbStatusHtml(o) + "</span>"], ["Kelengkapan", sbTanda(o, true)], ["Didaftar oleh", esc(o.staf || "—")]]) +
       (o.tajuk ? '<p class="sub-head" style="margin-top:12px">Tajuk projek</p><p class="small" style="white-space:pre-line">' + esc(o.tajuk) + "</p>" : "") +
       (o.catatan ? '<p class="sub-head" style="margin-top:12px">Catatan</p><p class="small" style="white-space:pre-line">' + esc(o.catatan) + "</p>" : "") +
       '<p class="small" style="margin-top:12px">' + btn("Sunting", "sb-borang", "", ' data-id="' + esc(o.id) + '"') + " " + btn("Buka projek (tugasan)", "sb-projek", "", ' data-ref="' + esc(sbRef(o)) + '"') +
@@ -4944,6 +4960,7 @@
     "live-detail"(el) { openLiveDetail(el.dataset.kunci); },
     "live-order"(el) { openLiveOrder(el.dataset.id); },
     "sb-borang"(el) { sbBorang(el.dataset.id || ""); },
+    "sb-selesai"(el) { return sbSelesai(el.dataset.id, el.dataset.siap === "1"); },
     "sb-padam"(el) { sbPadam(el.dataset.id); },
     "sb-dok-salinan"(el) { const t = el.closest(".sb-fail"); t.querySelectorAll(".sb-dok-cek").forEach((x) => { x.checked = x.hasAttribute("data-salinan"); }); sbPilihKemas(t); },
     "sb-dok-buang"(el) { return sbDokBuang(el.closest(".sb-fail")); },
