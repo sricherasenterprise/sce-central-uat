@@ -4194,7 +4194,7 @@
    * Hanya aktiviti sendiri (mesyuarat, lawatan tapak…) disimpan melalui planner.save (tab PLANNER). Butiran: docs/AUDIT-PLANNER.md */
   const PL_KAT = { MESYUARAT: "Mesyuarat", LAWATAN: "Lawatan Tapak", PROGRAM: "Program", DBKL: "DBKL", SUBMISSION: "Submission", TUGASAN: "Tugasan", PROJEK: "Sasaran Projek", LAIN: "Lain-lain" };
   const PL_KAT_CIPTA = ["MESYUARAT", "LAWATAN", "PROGRAM", "DBKL", "SUBMISSION", "LAIN"];
-  const PL_STATUS = { DIRANCANG: ["Dirancang", "neutral"], BERJALAN: ["Berjalan", "warn"], SELESAI: ["Selesai", "good"], DITANGGUH: ["Ditangguh", "neutral"], BATAL: ["Batal", "bad"] };
+  const PL_STATUS = { DIRANCANG: ["Dirancang", "pl-st pl-s-DIRANCANG"], BERJALAN: ["Berjalan", "pl-st pl-s-BERJALAN"], SELESAI: ["Selesai", "pl-st pl-s-SELESAI"], DITANGGUH: ["Ditangguh", "pl-st pl-s-DITANGGUH"], BATAL: ["Batal", "pl-st pl-s-BATAL"] };
   const PL_TAB = ["Overview", "Calendar", "Tasks & Activities", "Project Timeline"];
   const PL_HARI = ["Isn", "Sel", "Rab", "Kha", "Jum", "Sab", "Ahd"];
   const PL = { item: {}, projek: [], seret: "", dari: "" };
@@ -4398,7 +4398,7 @@
         ["Orang bertanggungjawab", esc(namaPapar(a.nama.penerima))], ["Lokasi", esc(a.lokasi || "—")],
         ["Projek", a.project_id ? '<button type="button" class="text-link" data-action="pj-buka" data-ref="' + esc(a.project_id) + '">' + esc(pj ? pj.nama : a.project_id) + "</button>" : "—"], ["Dicipta oleh", esc(namaPapar(a.nama.pencipta))],
         ["Keterangan", a.keterangan ? esc(a.keterangan).replace(/\n/g, "<br>") : "—"], ["ID", '<span class="tnum small" id="pl-butiran-id">' + esc(id) + "</span>"]]) +
-        (boleh.length ? '<p class="sub-head" style="margin-top:16px">Tukar status</p><div class="chips" role="group">' + boleh.map((s) => '<button type="button" class="chip" data-action="pl-status" data-id="' + esc(id) + '" data-b="' + s + '" aria-pressed="' + (s === a.status) + '">' + esc(PL_STATUS[s][0]) + "</button>").join("") + "</div>" : "") });
+        (boleh.length ? '<p class="sub-head" style="margin-top:16px">Tukar status</p><div class="pl-pilih-status" role="group" aria-label="Tukar status">' + boleh.map((s) => '<button type="button" class="pl-s-btn pl-s-' + s + '" data-action="pl-status" data-id="' + esc(id) + '" data-b="' + s + '" aria-pressed="' + (s === a.status) + '"><i aria-hidden="true"></i><span>' + esc(PL_STATUS[s][0]) + "</span></button>").join("") + "</div>" : "") });
   }
   async function plTukarStatus(id, status) {
     const a = plAktiviti(id); if (!a || a.status === status) return;

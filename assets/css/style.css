@@ -1234,6 +1234,21 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
 .pl-k-TUGASAN { --k: var(--pl-tugasan); }
 .pl-k-PROJEK { --k: var(--pl-projek); }
 .pl-k-LAIN { --k: var(--pl-lain); }
+/* Status aktiviti: satu warna bagi setiap status (butang dan label) */
+:root { --pl-s-rancang: #2563B8; --pl-s-jalan: #8F5F00; --pl-s-siap: #1B7A43; --pl-s-tangguh: #7A4FC4; --pl-s-batal: #B3261E; }
+@media screen { :root[data-theme="dark"] { --pl-s-rancang: #7FB0F7; --pl-s-jalan: #E8BC66; --pl-s-siap: #62D394; --pl-s-tangguh: #B99CF2; --pl-s-batal: #F58F88; } }
+.pl-s-DIRANCANG { --k: var(--pl-s-rancang); }
+.pl-s-BERJALAN { --k: var(--pl-s-jalan); }
+.pl-s-SELESAI { --k: var(--pl-s-siap); }
+.pl-s-DITANGGUH { --k: var(--pl-s-tangguh); }
+.pl-s-BATAL { --k: var(--pl-s-batal); }
+.badge.pl-st { color: var(--k); background: color-mix(in srgb, var(--k) 13%, var(--surface)); }
+.pl-pilih-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--s2); margin-top: var(--s2); }
+.pl-s-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: var(--s2) var(--s3); border: 2px solid var(--k); border-radius: var(--r-sm); background: color-mix(in srgb, var(--k) 10%, var(--surface)); color: var(--k); font-weight: 600; }
+.pl-s-btn:hover { background: color-mix(in srgb, var(--k) 22%, var(--surface)); }
+.pl-s-btn i { width: 10px; height: 10px; border-radius: 50%; background: var(--k); }
+.pl-s-btn[aria-pressed="true"] { background: var(--k); color: var(--surface); }
+.pl-s-btn[aria-pressed="true"] i { width: 7px; height: 13px; margin-top: -4px; border: solid var(--surface); border-width: 0 2.5px 2.5px 0; border-radius: 0; background: none; transform: rotate(45deg); }
 .pl-tabs { display: flex; gap: var(--s1); margin-bottom: var(--s5); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
 .pl-tabs::-webkit-scrollbar { display: none; }
 .pl-tl-kepala small { font-size: inherit; }
