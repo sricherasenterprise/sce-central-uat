@@ -1228,11 +1228,6 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
 .drop-nama li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 2px 8px; border-top: 1px solid var(--border); }
 .drop-nama .icon-btn { width: 36px; height: 36px; }
 .drop-nama .icon-btn svg, .pl-hadir-baris .icon-btn svg { width: 16px; height: 16px; }
-.sb-akhbar-li .sb-bahan { grid-column: 2 / -1; }
-.sb-bahasa { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-sm); }
-.sb-bahasa.lepas { outline: 2px dashed var(--teal); outline-offset: 1px; background: var(--row-hover); }
-.sb-bahasa-kepala { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sb-bahasa-nama { font-weight: 600; color: var(--text); }
 .pl-hadir-baris { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; margin-bottom: 8px; }
 .pl-hadir-papar { margin-top: 6px; }
 .pl-hadir-papar li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
