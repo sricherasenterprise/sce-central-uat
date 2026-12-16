@@ -1457,3 +1457,13 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
   .cc-video-muka i::after { border-left-width: 11px; border-top-width: 7px; border-bottom-width: 7px; margin-left: 3px; }
   .cc-video-tajuk { align-self: center; }
 }
+
+/* Taip dengan suara (16/12/2026) */
+.suara { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.suara-mula i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--bad-solid); }
+.suara-mula.aktif { background: var(--bad-solid); border-color: var(--bad-solid); color: #fff; }
+.suara-mula.aktif i { border-radius: 2px; background: #fff; }
+.suara-bahasa { display: inline-flex; border: 1px solid var(--border-strong, var(--border)); border-radius: var(--r-sm); overflow: hidden; }
+.suara-bahasa button { min-height: 36px; padding: 6px 12px; border: 0; background: transparent; color: var(--text, inherit); font: inherit; font-size: 13px; cursor: pointer; }
+.suara-bahasa button[aria-pressed="true"] { background: var(--teal-solid); color: #fff; font-weight: 600; }
+.suara-status { flex: 1 1 160px; }

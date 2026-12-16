@@ -4269,6 +4269,9 @@
   const PL_KAT = { MESYUARAT: "Mesyuarat", LAWATAN: "Lawatan Tapak", PROGRAM: "Program", DBKL: "DBKL", SUBMISSION: "Submission", TUGASAN: "Tugasan", PROJEK: "Sasaran Projek", LAIN: "Lain-lain" };
   const PL_KAT_CIPTA = ["MESYUARAT", "LAWATAN", "PROGRAM", "DBKL", "SUBMISSION", "LAIN"];
   const PL_STATUS = { DIRANCANG: ["Dirancang", "pl-st pl-s-DIRANCANG"], BERJALAN: ["Berjalan", "pl-st pl-s-BERJALAN"], SELESAI: ["Selesai", "pl-st pl-s-SELESAI"], DITANGGUH: ["Ditangguh", "pl-st pl-s-DITANGGUH"], BATAL: ["Batal", "pl-st pl-s-BATAL"] };
+  /** Kategori program (16/12/2026, pemilik). Aktiviti: dipilih dalam borang; jika kosong, ikut jenis projek yang dipautkan. */
+  const PL_PROG = { CS: "Communication Strategy", "3A": "Kaedah 3A", "3B": "Kaedah 3B", SLU: "SLU", LAIN: "Lain-lain projek" };
+  const PL_PROG_PJ = { COMSTRA: "CS", SLU: "SLU", "SLU PARLIMEN": "SLU", "SIGNBOARD 3A": "3A", "SIGNBOARD 3B": "3B" };
   const PL_TAB = ["Overview", "Calendar", "Tasks & Activities", "Project Timeline"];
   const PL_HARI = ["Isn", "Sel", "Rab", "Kha", "Jum", "Sab", "Ahd"];
   const PL = { item: {}, projek: [], seret: "", dari: "" };
@@ -4291,8 +4294,8 @@
 
   /** Satu bentuk untuk semua sumber. lewat = tarikh akhir sudah lepas dan belum selesai (tugasan, aktiviti, sasaran projek sahaja). */
   function plItem() {
-    const out = [], pj = pjSemua(), nama = {}; pj.forEach((p) => { nama[p.ref] = p.nama; });
-    const tambah = (x) => { x.batal = !!x.batal; x.siap = !!x.siap; x.terbuka = !x.siap && !x.batal; x.lewat = !!x.adaHad && x.terbuka && x.akhir < TODAY; x.projekNama = x.projek ? nama[x.projek] || x.projek : ""; out.push(x); };
+    const out = [], pj = pjSemua(), nama = {}, jenis = {}; pj.forEach((p) => { nama[p.ref] = p.nama; jenis[p.ref] = PL_PROG_PJ[p.jenis] || "LAIN"; });
+    const tambah = (x) => { x.batal = !!x.batal; x.siap = !!x.siap; x.terbuka = !x.siap && !x.batal; x.lewat = !!x.adaHad && x.terbuka && x.akhir < TODAY; x.projekNama = x.projek ? nama[x.projek] || x.projek : ""; x.prog = (x.src && x.src.jenis_program) || jenis[x.projek] || ""; out.push(x); };
     ((LD.planner && LD.planner.aktiviti) || []).forEach((a) => tambah({ key: a.aktiviti_id, sumber: "aktiviti", kat: PL_KAT[a.kategori] ? a.kategori : "LAIN", tajuk: a.tajuk, mula: a.tarikh_mula, akhir: a.tarikh_akhir || a.tarikh_mula, masa: a.masa_mula, masaTamat: a.masa_tamat,
       lokasi: a.lokasi, orang: [a.penerima], orangNama: a.nama.penerima, projek: a.project_id, statusHtml: plBadge(PL_STATUS[a.status] || [a.status, "neutral"]), siap: a.status === "SELESAI", batal: ["BATAL", "DITANGGUH"].includes(a.status), adaHad: true, src: a }));
     ((LD.tasks && LD.tasks.tasks) || []).filter((t) => t.due_date && t.status !== "CANCELLED").forEach((t) => tambah({ key: t.task_id, sumber: "tugasan", kat: "TUGASAN", tajuk: t.title, mula: t.due_date, akhir: t.due_date, mulaAsal: t.start_date,
@@ -4309,7 +4312,7 @@
   }
   const plPada = (list, d) => list.filter((x) => x.mula <= d && x.akhir >= d);
   const plAkan = (x, n) => x.terbuka && x.mula > TODAY && x.mula <= plus(n);
-  const plTapis = (list) => { const k = f("pl.kat") || "Semua", o = f("pl.orang"); return list.filter((x) => (k === "Semua" || x.kat === k) && (!o || x.orang.includes(o))); };
+  const plTapis = (list) => { const k = f("pl.kat") || "Semua", o = f("pl.orang"), g = f("pl.prog"); return list.filter((x) => (k === "Semua" || x.kat === k) && (!g || x.prog === g) && (!o || x.orang.includes(o))); };
   const plBoleh = () => !!(LD.planner && LD.planner.bolehCipta);
   /** Penapis orang. Nama: senarai pengguna (SA/MG/PM) atau rekod yang boleh dilihat. Angka = tugasan + aktiviti terbuka (beban kerja). */
   function plOrangPilihan(list) {
@@ -4318,7 +4321,7 @@
     const kira = (e) => list.filter((x) => x.terbuka && x.sumber !== "projek" && x.orang.includes(e)).length;
     return [["", "Semua orang"]].concat(Object.keys(n).map((e) => [e, namaPapar(n[e]), kira(e)]).sort((a, b) => b[2] - a[2] || a[1].localeCompare(b[1])).map(([e, l, k]) => [e, l + " · " + k + " terbuka"]));
   }
-  const plPenapis = (list) => { if (!f("pl.kat")) state.filters["pl.kat"] = "Semua"; return '<div class="toolbar">' + chips("pl.kat", [["Semua", "Semua"]].concat(Object.keys(PL_KAT).map((k) => [k, PL_KAT[k]]))) + filterSelect("pl.orang", "Orang", plOrangPilihan(list)) + "</div>"; };
+  const plPenapis = (list) => { if (!f("pl.kat")) state.filters["pl.kat"] = "Semua"; return '<div class="toolbar">' + chips("pl.kat", [["Semua", "Semua"]].concat(Object.keys(PL_KAT).map((k) => [k, PL_KAT[k]]))) + filterSelect("pl.prog", "Kategori program", [["", "Semua program"]].concat(Object.entries(PL_PROG))) + filterSelect("pl.orang", "Orang", plOrangPilihan(list)) + "</div>"; };
 
   function viewPlanner() {
     if (!LIVE_USER) return viewDenied();
@@ -4334,7 +4337,7 @@
 
   /* ---------- Overview ---------- */
   const plMasa = (x) => (x.masa ? esc(x.masa) + (x.masaTamat ? "<small>" + esc(x.masaTamat) + "</small>" : "") : "<small>Sepanjang hari</small>");
-  const plBaris = (x, kiri, kanan) => '<li class="pl-baris pl-k-' + x.kat + '"><span class="pl-baris-kiri tnum">' + kiri + '</span><i class="pl-garis" aria-hidden="true"></i><div class="pl-baris-isi"><button type="button" class="pl-tajuk" data-action="pl-buka" data-id="' + esc(x.key) + '">' + esc(x.tajuk) + '</button><span class="small muted pl-sub"><span>' + esc(PL_KAT[x.kat]) + "</span>" +
+  const plBaris = (x, kiri, kanan) => '<li class="pl-baris pl-k-' + x.kat + '"><span class="pl-baris-kiri tnum">' + kiri + '</span><i class="pl-garis" aria-hidden="true"></i><div class="pl-baris-isi"><button type="button" class="pl-tajuk" data-action="pl-buka" data-id="' + esc(x.key) + '">' + esc(x.tajuk) + '</button><span class="small muted pl-sub"><span>' + esc(PL_KAT[x.kat]) + "</span>" + (x.prog && !x.sub ? "<span>" + esc(PL_PROG[x.prog]) + "</span>" : "") +
     [x.sub, x.lokasi, x.sumber === "projek" ? "" : x.projekNama, x.orangNama ? namaPapar(x.orangNama) : ""].filter(Boolean).map((s) => "<span>" + esc(s) + "</span>").join("") + "</span></div>" + (kanan || "") + "</li>";
   /** Kemajuan projek. Signboard: bahan lengkap (sama dengan Dashboard); lain-lain: kemajuan modul Projects. */
   function plKemajuan(p) {
@@ -4411,13 +4414,13 @@
     const pilihan = ["Terbuka", "Hari ini", "Akan datang", "Lewat", "Selesai", "Semua"]; if (!pilihan.includes(f("pl.st"))) state.filters["pl.st"] = "Terbuka";
     const st = f("pl.st"), kata = f("pl.q").toLowerCase().split(/\s+/).filter(Boolean);
     const padan = { Semua: () => true, Terbuka: (x) => x.terbuka, "Hari ini": (x) => !x.batal && x.mula <= TODAY && x.akhir >= TODAY, "Akan datang": (x) => plAkan(x, 7), Lewat: (x) => x.lewat, Selesai: (x) => x.siap }[st];
-    const list = plTapis(semua).filter((x) => padan(x) && kata.every((w) => [x.key, x.tajuk, x.projekNama, x.orangNama, x.lokasi, PL_KAT[x.kat]].concat(((x.src && x.src.hadir) || []).map((h) => h.nama)).join(" ").toLowerCase().includes(w)));
+    const list = plTapis(semua).filter((x) => padan(x) && kata.every((w) => [x.key, x.tajuk, x.projekNama, x.orangNama, x.lokasi, PL_KAT[x.kat], PL_PROG[x.prog], x.src && x.src.pic_nama].concat(((x.src && x.src.hadir) || []).map((h) => h.nama)).join(" ").toLowerCase().includes(w)));
     list.sort((a, b) => (["Selesai", "Semua"].includes(st) ? b.akhir.localeCompare(a.akhir) : a.akhir.localeCompare(b.akhir)));
     const tarikh = (d) => '<span class="tnum">' + esc(isoKeHbt(d) || "—") + "</span>";
     return '<section class="panel dash-cc">' + panelHead("Tasks & Activities", plSedia() ? list.length + " rekod" : "", "", "") + '<div class="toolbar">' + chips("pl.st", pilihan.map((x) => [x, x === "Akan datang" ? "7 hari akan datang" : x])) + searchBox("pl.q", "Cari tajuk, projek, orang, lokasi") + "</div>" + plPenapis(semua) +
       table([
         { h: "Aktiviti", r: (x) => '<button type="button" class="text-link" data-action="pl-buka" data-id="' + esc(x.key) + '">' + esc(x.tajuk) + "</button>" + (x.masa || x.lokasi ? '<br><span class="small muted">' + esc([x.masa, x.lokasi].filter(Boolean).join(" · ")) + "</span>" : "") },
-        { h: "Kategori", r: (x) => plKat(x.kat) },
+        { h: "Kategori", r: (x) => plKat(x.kat) + (x.prog ? '<br><span class="small muted">' + esc(PL_PROG[x.prog]) + "</span>" : "") },
         { h: "Projek", r: (x) => (x.projek ? '<button type="button" class="text-link" data-action="pj-buka" data-ref="' + esc(x.projek) + '">' + esc(x.projekNama) + "</button>" : '<span class="muted">—</span>') },
         { h: "Tarikh mula", r: (x) => tarikh(x.sumber === "tugasan" ? x.mulaAsal : x.mula) },
         { h: "Tarikh akhir", r: (x) => (x.adaHad ? dueText(x.akhir, !x.terbuka) : tarikh(x.akhir)) },
@@ -4463,13 +4466,20 @@
     const x = PL.item[key]; if (!x) { toast("Rekod tidak dijumpai. Muat semula dan cuba lagi."); return; }
     return x.sumber === "tugasan" ? liveTaskOpen(key) : x.sumber === "projek" ? pjBuka(x.projek) : plButiran(key);
   }
+  const plTel = (t) => { const s = String(t || "").replace(/\D/g, ""); return /^60\d{9,10}$/.test(s) ? "0" + s.slice(2) : s; };
+  const plTelPapar = (t) => plTel(t).replace(/^(0\d{2})(\d{3,4})(\d{4})$/, "$1-$2 $3");
+  /** PIC: nama, telefon (klik = panggil) dan WhatsApp. */
+  function plPic(a) {
+    const t = plTel(a.pic_telefon); if (!a.pic_nama && !t) return "—";
+    return "<span data-no-tr>" + esc(a.pic_nama || "") + "</span>" + (t ? (a.pic_nama ? "<br>" : "") + '<a class="tnum" href="tel:' + esc(t) + '">' + esc(plTelPapar(t)) + "</a>" + (/^01\d{8,9}$/.test(t) ? ' · <a href="https://wa.me/6' + esc(t) + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : "") : "");
+  }
   function plButiran(id) {
     const a = plAktiviti(id); if (!a) return;
     const pj = a.project_id ? pjCari(a.project_id) : null, boleh = a.statusBoleh || [];
     openInfo({ title: a.tajuk, actions: a.bolehSunting ? '<button type="button" class="btn btn-bahaya" data-action="pl-buang" data-id="' + esc(id) + '">' + icon("trash") + " <span>Buang</span></button> " + btn("Sunting", "pl-sunting", "", ' data-id="' + esc(id) + '"') + " " : "",
-      body: detailList([["Status", plBadge(PL_STATUS[a.status] || [a.status, "neutral"])], ["Kategori", plKat(PL_KAT[a.kategori] ? a.kategori : "LAIN")],
+      body: detailList([["Status", plBadge(PL_STATUS[a.status] || [a.status, "neutral"])], ["Kategori", plKat(PL_KAT[a.kategori] ? a.kategori : "LAIN")], ["Kategori program", a.jenis_program || pj ? "<span>" + esc(PL_PROG[a.jenis_program || PL_PROG_PJ[pj.jenis] || "LAIN"]) + "</span>" : "—"],
         ["Tarikh", '<span class="tnum">' + esc(plJulat(a.tarikh_mula, a.tarikh_akhir)) + "</span>"], ["Masa", a.masa_mula ? '<span class="tnum">' + esc(a.masa_mula + (a.masa_tamat ? " – " + a.masa_tamat : "")) + "</span>" : "Sepanjang hari"],
-        ["Orang bertanggungjawab", esc(namaPapar(a.nama.penerima))], ["Lokasi", esc(a.lokasi || "—")],
+        ["Orang bertanggungjawab", esc(namaPapar(a.nama.penerima))], ["Lokasi", esc(a.lokasi || "—")], ["PIC untuk dihubungi", plPic(a)],
         ["Projek", a.project_id ? '<button type="button" class="text-link" data-action="pj-buka" data-ref="' + esc(a.project_id) + '">' + esc(pj ? pj.nama : a.project_id) + "</button>" : "—"], ["Dicipta oleh", esc(namaPapar(a.nama.pencipta))],
         ["Keterangan", a.keterangan ? esc(a.keterangan).replace(/\n/g, "<br>") : "—"], ["ID", '<span class="tnum small" id="pl-butiran-id">' + esc(id) + "</span>"]]) +
         ((a.hadir || []).length ? '<p class="sub-head" style="margin-top:16px"><span>Orang hadir</span> (' + a.hadir.length + ')</p><ul class="pl-hadir-papar">' + a.hadir.map((x) => "<li><b data-no-tr>" + esc(x.nama) + "</b>" + (x.elaun ? '<span data-no-tr>' + esc(x.elaun) + "</span>" : '<span class="muted">Tiada catatan elaun</span>') + "</li>").join("") + "</ul>" : "") +
@@ -4492,7 +4502,7 @@
     if (konflik) { if (dibuka) closeModal(); plMuatSemula(); } else if (dibuka) plButiran(id);
     refresh();
   }
-  const PL_MEDAN = ["tajuk", "kategori", "project_id", "tarikh_mula", "tarikh_akhir", "masa_mula", "masa_tamat", "lokasi", "penerima", "status", "keterangan", "hadir"];
+  const PL_MEDAN = ["tajuk", "kategori", "project_id", "tarikh_mula", "tarikh_akhir", "masa_mula", "masa_tamat", "lokasi", "penerima", "status", "keterangan", "hadir", "jenis_program", "pic_nama", "pic_telefon"];
   /** Orang hadir + catatan elaun: baris nama (staf dicadangkan, orang luar ditaip) di atas medan tersembunyi (JSON). */
   function plHadirPasang(input) {
     const wrap = document.createElement("div"), mula = JSON.parse(input.value || "[]"); wrap.className = "pl-hadir";
@@ -4511,6 +4521,36 @@
     wrap.addEventListener("input", simpan);
     wrap.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches("input")) { ev.preventDefault(); tambah({ nama: "", elaun: "" }, true); } });
   }
+  /** Taip dengan suara (16/12/2026, pemilik): Web Speech API pelayar, Bahasa Melayu atau English. Audio tidak melalui server SCE. */
+  let suaraAktif = null; // satu medan mendengar pada satu masa
+  function suaraPasang(ta) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, kotak = document.createElement("div"); kotak.className = "suara";
+    ta.insertAdjacentElement("afterend", kotak);
+    if (!SR) { kotak.innerHTML = '<span class="small muted">Taip dengan suara tidak disokong oleh pelayar ini. Guna Chrome, Edge atau Safari.</span>'; return; }
+    const BHS = [["ms-MY", "Bahasa Melayu"], ["en-US", "English"]], MESEJ = { "not-allowed": "Mikrofon disekat. Benarkan mikrofon untuk laman ini dalam tetapan pelayar.", "service-not-allowed": "Mikrofon disekat. Benarkan mikrofon untuk laman ini dalam tetapan pelayar.", "audio-capture": "Mikrofon tidak dijumpai.", network: "Bacaan suara perlukan sambungan internet.", "language-not-supported": "Bahasa ini tidak disokong oleh pelayar ini." };
+    let bhs = "ms-MY", aktif = false, r = null, asas = ""; try { if (localStorage.getItem("sce.suara") === "en-US") bhs = "en-US"; } catch (e) { /* storan disekat */ }
+    kotak.addEventListener("suara-bahasa", (ev) => { bhs = ev.detail; papar(); });
+    kotak.innerHTML = '<button type="button" class="btn small suara-mula" aria-pressed="false"><i aria-hidden="true"></i><span>Cakap</span></button><span class="suara-bahasa" role="group" aria-label="Bahasa suara">' + BHS.map(([k, n]) => '<button type="button" data-b="' + k + '" data-no-tr>' + n + "</button>").join("") + '</span><span class="small muted suara-status" role="status"></span>';
+    const mula = kotak.querySelector(".suara-mula"), status = kotak.querySelector(".suara-status");
+    const papar = (m) => {
+      mula.classList.toggle("aktif", aktif); mula.setAttribute("aria-pressed", String(aktif)); mula.querySelector("span").textContent = aktif ? "Berhenti" : "Cakap"; ta.readOnly = aktif;
+      kotak.querySelectorAll("[data-b]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.b === bhs)));
+      status.textContent = m || (aktif ? "Sedang mendengar…" : "Semak tulisan sebelum simpan.");
+    };
+    const henti = (m) => { aktif = false; if (suaraAktif === henti) suaraAktif = null; const x = r; r = null; if (x) { x.onend = x.onresult = x.onerror = null; try { x.abort(); } catch (e) { /* sudah tamat */ } } papar(m); };
+    const sesi = () => {
+      const x = r = new SR(); asas = ta.value.replace(/\s+$/, ""); if (asas) asas += /\n$/.test(ta.value) ? "\n" : " ";
+      x.lang = bhs; x.interimResults = true; x.continuous = !window.matchMedia("(pointer: coarse)").matches; // telefon: sesi pendek disambung semula (Android mengulang teks jika continuous)
+      x.onresult = (ev) => { if (!ta.isConnected) return henti(); const t = [...ev.results].map((y) => y[0].transcript.trim()).filter(Boolean).join(" "); ta.value = (asas + t).slice(0, ta.maxLength > 0 ? ta.maxLength : undefined); ta.scrollTop = ta.scrollHeight; };
+      x.onerror = (ev) => { if (ev.error !== "no-speech" && ev.error !== "aborted") henti(MESEJ[ev.error] || "Suara tidak dapat dibaca. Cuba lagi."); };
+      x.onend = () => { if (r !== x) return; if (!aktif || !ta.isConnected || !modal.open) return henti(); try { sesi(); } catch (e) { henti("Suara tidak dapat dibaca. Cuba lagi."); } };
+      x.start();
+    };
+    mula.addEventListener("click", () => { if (aktif) { henti(); ta.focus(); return; } if (suaraAktif) suaraAktif(); suaraAktif = henti; aktif = true; try { sesi(); papar(); } catch (e) { henti("Suara tidak dapat dibaca. Cuba lagi."); } });
+    kotak.addEventListener("click", (ev) => { const b = ev.target.closest("[data-b]"); if (!b) return; bhs = b.dataset.b; try { localStorage.setItem("sce.suara", bhs); } catch (e) { /* storan disekat */ } if (aktif) { henti(); suaraAktif = henti; aktif = true; sesi(); } papar(); modal.querySelectorAll(".suara").forEach((k) => { if (k !== kotak) k.dispatchEvent(new CustomEvent("suara-bahasa", { detail: bhs })); }); });
+    ta.form.addEventListener("submit", () => henti(), true); modal.addEventListener("close", () => { if (!ta.isConnected || !modal.open) henti(); }, { once: true });
+    papar();
+  }
   /** v = nilai awal (aktiviti sedia ada, atau isian yang gagal disimpan); ralat = mesej kegagalan tadi. */
   function plBorang(v, ralat) {
     if (!plBoleh()) return;
@@ -4521,6 +4561,7 @@
     openForm({ live: true, title: id ? "Sunting Aktiviti" : "Aktiviti Baharu", submit: id ? "Simpan" : "Cipta Aktiviti", intro: ralat ? '<p class="pl-ralat" role="alert">' + esc(ralat) + "</p>" : "", fields: [
       { name: "tajuk", label: "Tajuk", required: true, full: true, maxlength: 200, value: v.tajuk || "" },
       { name: "kategori", label: "Kategori", type: "select", required: true, options: [["", "Pilih kategori…"]].concat(PL_KAT_CIPTA.map((k) => [k, PL_KAT[k]])), value: v.kategori || "" },
+      { name: "jenis_program", label: "Kategori program", type: "select", options: [["", "Tidak berkaitan program"]].concat(Object.entries(PL_PROG)), value: v.jenis_program || "" },
       { name: "penerima", label: "Orang bertanggungjawab", type: "select", required: true, options: opt, value: v.penerima || LIVE_USER.emel },
       { name: "tarikh_mula", label: "Tarikh mula", type: "date", required: true, value: v.tarikh_mula || TODAY },
       { name: "tarikh_akhir", label: "Tarikh akhir", type: "date", value: v.tarikh_akhir || "", help: "Kosong = sama dengan tarikh mula." },
@@ -4528,6 +4569,8 @@
       { name: "masa_tamat", label: "Masa tamat (pilihan)", type: "time", value: v.masa_tamat || "" },
       { name: "lokasi", label: "Lokasi (pilihan)", maxlength: 200, value: v.lokasi || "" },
       { name: "status", label: "Status", type: "select", options: Object.keys(PL_STATUS).map((k) => [k, PL_STATUS[k][0]]), value: v.status || "DIRANCANG" },
+      { name: "pic_nama", label: "Nama PIC untuk dihubungi (pilihan)", maxlength: 100, value: v.pic_nama || "" },
+      { name: "pic_telefon", label: "Nombor telefon PIC (pilihan)", type: "tel", maxlength: 30, value: plTelPapar(v.pic_telefon), help: "Contoh 012-345 6789" },
       { name: "projek", label: "Projek (pilihan)", full: true, maxlength: 250, value: pj ? pjLabel(pj) : v.project_id ? "[" + v.project_id + "]" : "" },
       { name: "hadir", label: "Orang hadir dan catatan elaun (pilihan)", full: true, value: JSON.stringify(v.hadir || []) },
       { name: "keterangan", label: "Keterangan", type: "textarea", full: true, maxlength: 2000, value: v.keterangan || "" }
@@ -4541,7 +4584,7 @@
         else if (modal.open) toast(e.message); else plBorang(Object.assign({}, v, d), e.message || "Ralat."); // isian tidak hilang
       }
     } });
-    pjPemilih(modal.querySelector("[name=projek]")); plHadirPasang(modal.querySelector("[name=hadir]"));
+    pjPemilih(modal.querySelector("[name=projek]")); plHadirPasang(modal.querySelector("[name=hadir]")); suaraPasang(modal.querySelector("[name=tajuk]")); suaraPasang(modal.querySelector("[name=keterangan]"));
   }
   /** Seret aktiviti Planner ke tarikh lain: bilangan hari kekal. */
   async function plPindah(id, ke) {
@@ -4573,7 +4616,9 @@
   /* ========== Paparan: Resit (16/12/2026) ==========
    * Resit fizikal: kamera telefon atau muat naik. BERASINGAN daripada resit tuntutan Slip Gaji (payroll.resit.*).
    * Bacaan automatik (resit.baca) hanya mengisi medan yang belum disentuh; pengguna menyemak sebelum simpan. */
-  const RS_KAT = { MINYAK: "Minyak / tol", MAKAN: "Makan", BAHAN: "Bahan", CETAKAN: "Cetakan", LAIN: "Lain-lain" }, RS_MAKS = 5, RS_BAIT = 5 * 1024 * 1024;
+  const RS_KAT = { MINYAK: "Minyak", TOL: "Tol", MAINTENANCE: "Maintenance", SAGUHATI: "Elaun Saguhati", ALUMINIUM: "Aluminium", KOMISEN: "Komisen", ENTERTAINMENT: "Entertainment", BESI: "Besi", HARDWARE: "Hardware", TRANSPORT: "Transport", STATIONERY: "Stationery", LAIN: "Lain-lain" };
+  const RS_KAT_LAMA = { MAKAN: "Makan", BAHAN: "Bahan", CETAKAN: "Cetakan" }; // sebelum 16/12/2026: dipapar hanya jika ada resit lama
+  const rsKat = (k) => RS_KAT[k] || RS_KAT_LAMA[k] || k, RS_MAKS = 5, RS_BAIT = 5 * 1024 * 1024;
   const rsTelefon = () => window.matchMedia("(pointer: coarse)").matches;
   const rsSemua = () => (LD.resit && LD.resit.resit) || [];
   const rsCari = (id) => rsSemua().find((x) => x.resit_id === id);
@@ -4590,8 +4635,8 @@
       .sort((a, b) => b.tarikh.localeCompare(a.tarikh) || b.resit_id.localeCompare(a.resit_id));
     const bulanIni = semua.filter((x) => x.tarikh.slice(0, 7) === kini), bln = [...new Set(semua.map((x) => x.tarikh.slice(0, 7)).concat(bulan || []))].sort().reverse();
     return kepala + '<div class="rs-kira"><div class="panel"><span class="small muted"><span>Jumlah</span> <span>' + rsBulanNama(kini) + '</span></span><b class="tnum">' + rsJumlah(bulanIni) + '</b></div><div class="panel"><span class="small muted">Jumlah dalam senarai</span><b class="tnum">' + rsJumlah(list) + '</b><span class="small muted">' + list.length + " resit</span></div></div>" +
-      '<section class="panel"><div class="toolbar">' + searchBox("rs.q", "Cari kedai, projek, catatan atau jumlah") + filterSelect("rs.bulan", "Bulan", [["", "Semua bulan"]].concat(bln.map((b) => [b, rsBulanNama(b)]))) + '</div><div class="toolbar">' + chips("rs.kat", [["Semua", "Semua"]].concat(Object.entries(RS_KAT))) + "</div>" +
-      (list.length ? '<ul class="rs-senarai">' + list.map((x) => '<li><button type="button" class="rs-baris" data-action="rs-buka" data-id="' + esc(x.resit_id) + '"><span class="rs-thumb">' + rsThumb(x) + '</span><span class="rs-isi"><b data-no-tr>' + esc(x.kedai) + '</b><span class="small muted"><span class="tnum">' + esc(fmtDate(x.tarikh)) + "</span> · <span>" + esc(RS_KAT[x.kategori] || x.kategori) + "</span> · <span data-no-tr>" + esc(namaPapar(x.oleh)) + (nama(x) ? " · " + esc(nama(x)) : "") + '</span></span></span><b class="tnum">' + money(x.jumlah_sen) + "</b></button></li>").join("") + "</ul>"
+      '<section class="panel"><div class="toolbar">' + searchBox("rs.q", "Cari kedai, projek, catatan atau jumlah") + filterSelect("rs.bulan", "Bulan", [["", "Semua bulan"]].concat(bln.map((b) => [b, rsBulanNama(b)]))) + '</div><div class="toolbar">' + chips("rs.kat", [["Semua", "Semua"]].concat(Object.entries(RS_KAT), Object.entries(RS_KAT_LAMA).filter(([k]) => k === kat || semua.some((x) => x.kategori === k)))) + "</div>" +
+      (list.length ? '<ul class="rs-senarai">' + list.map((x) => '<li><button type="button" class="rs-baris" data-action="rs-buka" data-id="' + esc(x.resit_id) + '"><span class="rs-thumb">' + rsThumb(x) + '</span><span class="rs-isi"><b data-no-tr>' + esc(x.kedai) + '</b><span class="small muted"><span class="tnum">' + esc(fmtDate(x.tarikh)) + "</span> · <span>" + esc(rsKat(x.kategori)) + "</span> · <span data-no-tr>" + esc(namaPapar(x.oleh)) + (nama(x) ? " · " + esc(nama(x)) : "") + '</span></span></span><b class="tnum">' + money(x.jumlah_sen) + "</b></button></li>").join("") + "</ul>"
         : empty(semua.length ? "Tiada resit sepadan dengan tapisan ini." : "Belum ada resit. Tekan + Resit Baharu untuk mula.")) + "</section>";
   }
   const rsThumb = (x) => (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.thumb || "") ? '<img src="' + x.thumb + '" alt="">' : icon("documents"));
@@ -4656,7 +4701,7 @@
       { name: "jumlah", label: "Jumlah (RM)", required: true, maxlength: 14, value: v.jumlah != null ? v.jumlah : v.jumlah_sen ? (v.jumlah_sen / 100).toFixed(2) : "" },
       { name: "tarikh", label: "Tarikh resit", type: "date", required: true, value: v.tarikh || "", max: TODAY },
       { name: "kedai", label: "Kedai", required: true, maxlength: 150, value: v.kedai || "" },
-      { name: "kategori", label: "Kategori", type: "select", required: true, options: [["", "Pilih kategori…"]].concat(Object.entries(RS_KAT)), value: v.kategori || "" },
+      { name: "kategori", label: "Kategori", type: "select", required: true, options: [["", "Pilih kategori…"]].concat(Object.entries(RS_KAT), RS_KAT_LAMA[v.kategori] ? [[v.kategori, RS_KAT_LAMA[v.kategori]]] : []), value: v.kategori || "" },
       { name: "projek", label: "Projek (pilihan)", full: true, maxlength: 250, value: pj ? pjLabel(pj) : v.project_id ? "[" + v.project_id + "]" : "" },
       { name: "catatan", label: "Catatan (pilihan)", type: "textarea", full: true, maxlength: 500, value: v.catatan || "" }
     ], onSubmit: async (d) => {
@@ -4692,7 +4737,7 @@
     const pj = x.project_id ? pjCari(x.project_id) : null, di = ' data-id="' + esc(id) + '"';
     openInfo({ title: x.kedai, actions: (x.bolehUrus ? '<button type="button" class="btn btn-bahaya" data-action="rs-buang"' + di + ">" + icon("trash") + " <span>Buang</span></button> " + btn("Sunting", "rs-sunting", "", di) + " " : "") + (baharu ? btn("+ Resit seterusnya", "rs-baru", "primary") + " " : ""),
       body: (baharu ? '<p class="rs-baca siap" role="status">Resit disimpan.</p>' : "") + '<div class="rs-lihat" data-resit="' + esc(id) + '">' + x.halaman.map((h, i) => '<figure data-hal="' + i + '"><p class="muted" role="status">Memuatkan gambar…</p></figure>').join("") + "</div>" +
-        detailList([["Jumlah", '<b class="tnum">' + money(x.jumlah_sen) + "</b>"], ["Tarikh resit", '<span class="tnum">' + esc(fmtDate(x.tarikh)) + "</span>"], ["Kategori", "<span>" + esc(RS_KAT[x.kategori] || x.kategori) + "</span>"],
+        detailList([["Jumlah", '<b class="tnum">' + money(x.jumlah_sen) + "</b>"], ["Tarikh resit", '<span class="tnum">' + esc(fmtDate(x.tarikh)) + "</span>"], ["Kategori", "<span>" + esc(rsKat(x.kategori)) + "</span>"],
           ["Projek", x.project_id ? '<span data-no-tr>' + esc(pj ? pj.nama : x.project_id) + "</span>" : "—"], ["Disimpan oleh", esc(namaPapar(x.oleh)) + ' · <span class="tnum">' + esc(fmtDateTime(x.created_at)) + "</span>"], ["ID", '<span class="tnum small">' + esc(id) + "</span>"],
           ["Catatan", x.catatan ? '<span data-no-tr>' + esc(x.catatan).replace(/\n/g, "<br>") + "</span>" : "—"]]) });
     for (let i = 0; i < x.halaman.length; i++) {
