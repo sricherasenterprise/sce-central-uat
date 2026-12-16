@@ -159,6 +159,15 @@ window.SCE_KAMUS_EN = {
   "Isi nama untuk setiap orang hadir.": "Fill in a name for every attendee.",
   "Fail PDF Bahasa Melayu": "PDF File, Malay", "Fail PDF Bahasa Inggeris": "PDF File, English", "Fail PDF Bahasa Cina": "PDF File, Chinese", "Lepaskan PDF ke ruang bahasa yang betul dalam borang ini.": "Drop the PDF into the correct language space in this form.",
   "Aktiviti dibuang.": "Activity removed.",
+  /* Resit */
+  "Resit": "Receipts", "Simpan resit fizikal dalam sistem.": "Keep physical receipts in the system.", "+ Resit Baharu": "+ New Receipt", "Resit Baharu": "New Receipt", "Sunting Resit": "Edit Receipt", "Simpan Resit": "Save Receipt", "+ Resit seterusnya": "+ Next receipt",
+  "Jumlah dalam senarai": "Total in list", "Cari kedai, projek, catatan atau jumlah": "Search shop, project, note or amount", "Semua bulan": "All months", "Minyak / tol": "Fuel / toll", "Makan": "Meals", "Bahan": "Materials", "Cetakan": "Printing",
+  "Tiada resit sepadan dengan tapisan ini.": "No receipts match these filters.", "Belum ada resit. Tekan + Resit Baharu untuk mula.": "No receipts yet. Press + New Receipt to start.",
+  "Ambil gambar": "Take photo", "Terus buka kamera": "Opens the camera", "Muat naik fail": "Upload file", "Gambar dari galeri atau PDF": "Photo from gallery, or PDF", "Gambar atau PDF. Klik di sini, atau seret dan lepaskan fail.": "Photo or PDF. Click here, or drag and drop files.",
+  "Resit panjang? Pilih sehingga 5 gambar untuk satu resit.": "Long receipt? Choose up to 5 photos for one receipt.", "Belum ada gambar resit.": "No receipt photo yet.", "Membaca resit… Anda boleh terus mengisi.": "Reading receipt… You can keep filling in.",
+  "Medan bertanda hijau dibaca automatik. Semak dengan resit sebelum simpan.": "Fields marked green were read automatically. Check them against the receipt before saving.", "Resit tidak dapat dibaca. Sila isi sendiri.": "The receipt couldn't be read. Fill it in yourself.",
+  "Jumlah (RM)": "Amount (RM)", "Tarikh resit": "Receipt date", "Kedai": "Shop", "Menyimpan resit…": "Saving receipt…", "Resit disimpan.": "Receipt saved.", "Resit dikemas kini.": "Receipt updated.", "Resit dibuang.": "Receipt removed.", "Disimpan oleh": "Saved by",
+  "Buka penuh ↗": "Open full size ↗", "Tambah gambar atau PDF resit.": "Add a receipt photo or PDF.", "Maksimum 5 halaman untuk satu resit.": "Maximum 5 pages per receipt.",
   /* Planner */
   "Dis": "Dec", "Mac": "Mar", "Mei": "May", "Ogo": "Aug", "Okt": "Oct",
   "Jadual, tugasan dan projek SCE di satu tempat.": "SCE schedules, tasks and projects in one place.",
@@ -363,6 +372,7 @@ window.SCE_KAMUS_EN = {
   const BULAN = { Januari: "January", Februari: "February", Mac: "March", April: "April", Mei: "May", Jun: "June", Julai: "July", Ogos: "August", September: "September", Oktober: "October", November: "November", Disember: "December" };
   const UNIT = { fail: "files", projek: "projects", dokumen: "documents", tugasan: "tasks", rekod: "records", order: "orders", akaun: "accounts", program: "programs", slip: "payslips", quotation: "quotations" };
   window.SCE_POLA_EN = [
+    [/^(\d+) resit$/, "$1 receipts"],
     [/^Ditanda oleh (.+)$/, "Marked by $1"],
     [/^Buang fail (SGN-[\d-]+)$/, "Delete file $1"],
     [/^Naikkan Gambar (\d+)$/, "Move photo $1 up"], [/^Turunkan Gambar (\d+)$/, "Move photo $1 down"],

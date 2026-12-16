@@ -234,12 +234,12 @@
   const LIVE_TIADA_CAP = ["finance.", "dbkl.", "program."]; // kewangan ditangguh; Program dan DBKL kini data sebenar baca sahaja
   const can = (cap) => POLICY.caps.includes(cap) && !(LIVE_USER && LIVE_TIADA_CAP.some((p) => cap.indexOf(p) === 0));
   Object.keys(PERMISSIONS).forEach((k) => { const r = PERMISSIONS[k].routes; if ((r.includes("programs") || r.includes("dbkl")) && !r.includes("operations")) r.push("operations"); });
-  const canRoute = (r) => (r === "settings" && LIVE_USER ? false : r === "staff" && LIVE_USER ? true : r === "rujukan" || r === "planner" ? !!(LIVE_USER && LIVE_USER.role !== "VIEWER") : r === "payroll" ? !!(LIVE_USER && LIVE_USER.payroll) : r === "quotation" ? !!(LIVE_USER && LIVE_USER.quotation) : POLICY.routes.includes(r) && !(LIVE_USER && r === "finance"));
+  const canRoute = (r) => (r === "settings" && LIVE_USER ? false : r === "staff" && LIVE_USER ? true : r === "rujukan" || r === "planner" || r === "resit" ? !!(LIVE_USER && LIVE_USER.role !== "VIEWER") : r === "payroll" ? !!(LIVE_USER && LIVE_USER.payroll) : r === "quotation" ? !!(LIVE_USER && LIVE_USER.quotation) : POLICY.routes.includes(r) && !(LIVE_USER && r === "finance"));
   const me = SESSION.name;
   let F = null; // data kewangan: kekal null bagi role tanpa finance.view
 
   const state = {
-    filters: { "finance.period": "6", "analytics.period": "6", "finance.tab": "Project Costing", "access.tab": "", "projects.status": "Semua", "tasks.view": "Semua", "documents.category": "Semua", "documents.mode": "Central", "documents.project": "", "staff.dept": "Semua", "programs.type": "Semua", "dbkl.tab": "", "audit.module": "Semua", "audit.user": "Semua", "audit.from": "", "audit.to": "", "audit.q": "", "notifications.view": "Semua" },
+    filters: { "finance.period": "6", "analytics.period": "6", "finance.tab": "Project Costing", "access.tab": "", "projects.status": "Semua", "tasks.view": "Semua", "documents.category": "Semua", "rs.kat": "Semua", "documents.mode": "Central", "documents.project": "", "staff.dept": "Semua", "programs.type": "Semua", "dbkl.tab": "", "audit.module": "Semua", "audit.user": "Semua", "audit.from": "", "audit.to": "", "audit.q": "", "notifications.view": "Semua" },
     cal: { y: +TODAY.slice(0, 4), m: +TODAY.slice(5, 7) - 1, sel: TODAY },
     pendingOpen: null
   };
@@ -297,6 +297,9 @@
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
+  ICON.resit = '<path d="M5 3v18l2.300-1.500L9.700 21l2.300-1.500 2.300 1.500 2.400-1.500L19 21V3l-2.300 1.500L14.300 3 12 4.500 9.700 3 7.300 4.500z"/><path d="M9 9.500h6M9 13.500h6"/>';
+  ICON.kamera = '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>';
+  ICON.muatnaik = '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>';
   ICON.planner = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2"/>';
   ICON.operations = ICON.dbkl || ICON.programs;
   ICON.payroll = ICON.finance;
@@ -1356,15 +1359,15 @@
 
   /* ========== Paparan: Program & Event ========== */
   /* ========== Data SEBENAR (mod LIVE, baca sahaja) ========== */
-  const LD = { program: null, order: null, ringkasan: null, tasks: null, notif: null, planner: null, err: {}, busy: {}, at: {} };
+  const LD = { program: null, order: null, ringkasan: null, tasks: null, notif: null, planner: null, resit: null, err: {}, busy: {}, at: {} };
   function liveLoad(kind) {
     if (!LIVE_USER || LD.busy[kind]) return;
     LD.busy[kind] = true;
-    const SUMBER = { program: ["ops.programs.list", "program"], order: ["ops.signboard.list", "order"], ringkasan: ["dashboard.summary", "ringkasan"], tasks: ["tasks.list", null], notif: ["notifications.list", null], planner: ["planner.list", null] };
+    const SUMBER = { program: ["ops.programs.list", "program"], order: ["ops.signboard.list", "order"], ringkasan: ["dashboard.summary", "ringkasan"], tasks: ["tasks.list", null], notif: ["notifications.list", null], planner: ["planner.list", null], resit: ["resit.list", null] };
     LIVE.api(SUMBER[kind][0])
       .then((o) => { if (kind === "order") LD.sbPadam = !!o.bolehPadam; LD[kind] = SUMBER[kind][1] ? o[SUMBER[kind][1]] : o; LD.at[kind] = o.dikemasKini; LD.err[kind] = null; })
       .catch((e) => { LD.err[kind] = e.code === "TIADA_KEBENARAN" ? "Akaun anda tiada kebenaran untuk data ini." : (e.message || "Ralat memuatkan data."); })
-      .finally(() => { LD.busy[kind] = false; if (kind === "notif") renderNotifs(); else if (["programs", "dbkl", "operations", "dashboard", "tasks", "payroll", "quotation", "projects", "staff", "planner"].includes(currentRoute())) refresh(); });
+      .finally(() => { LD.busy[kind] = false; if (kind === "notif") renderNotifs(); else if (["programs", "dbkl", "operations", "dashboard", "tasks", "payroll", "quotation", "projects", "staff", "planner", "resit"].includes(currentRoute())) refresh(); });
   }
   // Label sumber data ("Data sebenar · baca sahaja" / "Data sebenar DEV") dibuang atas permintaan pemilik (03/12/2026).
   // Dikekalkan sebagai rentetan kosong supaya semua pemanggil sedia ada (panelHead, pageHead, Dashboard) tidak perlu diubah.
@@ -2055,7 +2058,7 @@
     LIVE.api("projects.meta")
       .then((o) => { PJ.meta = o.meta || []; PJ.tahap = o.tahap || {}; PJ.bolehTanda = !!o.bolehTandaTahap; PJ.bolehUrus = !!o.bolehUrus; PJ.pm = o.pm || []; PJ.tiada = false; PJ.err = null; })
       .catch((e) => { PJ.meta = []; if (e.code === "TINDAKAN_TAK_SAH") PJ.tiada = true; else PJ.err = e.message; })
-      .finally(() => { PJ.busy = false; if (["projects", "planner"].includes(currentRoute())) refresh(); });
+      .finally(() => { PJ.busy = false; if (["projects", "planner", "resit"].includes(currentRoute())) refresh(); });
   }
   function pjReload() { PJ.meta = null; pjLoad(); }
 
@@ -4535,8 +4538,154 @@
     if (!tabs.some(([r]) => r === f("ops.tab"))) state.filters["ops.tab"] = tabs[0][0];
     return '<div class="toolbar ops-tabs" aria-label="Kategori operasi">' + chips("ops.tab", tabs) + "</div>" + (f("ops.tab") === "dbkl" ? viewDbkl() : viewPrograms());
   }
+  /* ========== Paparan: Resit (16/12/2026) ==========
+   * Resit fizikal: kamera telefon atau muat naik. BERASINGAN daripada resit tuntutan Slip Gaji (payroll.resit.*).
+   * Bacaan automatik (resit.baca) hanya mengisi medan yang belum disentuh; pengguna menyemak sebelum simpan. */
+  const RS_KAT = { MINYAK: "Minyak / tol", MAKAN: "Makan", BAHAN: "Bahan", CETAKAN: "Cetakan", LAIN: "Lain-lain" }, RS_MAKS = 5, RS_BAIT = 5 * 1024 * 1024;
+  const rsTelefon = () => window.matchMedia("(pointer: coarse)").matches;
+  const rsSemua = () => (LD.resit && LD.resit.resit) || [];
+  const rsCari = (id) => rsSemua().find((x) => x.resit_id === id);
+  const rsBulanNama = (ym) => ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"][+ym.slice(5, 7) - 1] + " " + ym.slice(0, 4);
+  const rsJumlah = (l) => money(l.reduce((n, x) => n + x.jumlah_sen, 0));
+  function viewResit() {
+    const gate = liveGate("resit"), kepala = pageHead("Resit", "Simpan resit fizikal dalam sistem.", LD.resit ? btn("+ Resit Baharu", "rs-baru", "primary") : "");
+    if (gate) return kepala + gate;
+    const semua = rsSemua();
+    if (semua.some((x) => x.project_id)) { ["program", "order"].forEach((k) => { if (!LD[k] && !LD.err[k]) liveLoad(k); }); if (PJ.meta === null) pjLoad(); } // nama projek
+    const kat = f("rs.kat") || "Semua", bulan = f("rs.bulan"), kata = f("rs.q").toLowerCase().split(/\s+/).filter(Boolean), kini = TODAY.slice(0, 7);
+    const nama = (x) => { const p = x.project_id ? pjCari(x.project_id) : null; return p ? p.nama : x.project_id || ""; };
+    const list = semua.filter((x) => (kat === "Semua" || x.kategori === kat) && (!bulan || x.tarikh.slice(0, 7) === bulan) && kata.every((w) => [x.kedai, x.catatan, x.resit_id, x.oleh, nama(x), (x.jumlah_sen / 100).toFixed(2)].join(" ").toLowerCase().includes(w)))
+      .sort((a, b) => b.tarikh.localeCompare(a.tarikh) || b.resit_id.localeCompare(a.resit_id));
+    const bulanIni = semua.filter((x) => x.tarikh.slice(0, 7) === kini), bln = [...new Set(semua.map((x) => x.tarikh.slice(0, 7)).concat(bulan || []))].sort().reverse();
+    return kepala + '<div class="rs-kira"><div class="panel"><span class="small muted"><span>Jumlah</span> <span>' + rsBulanNama(kini) + '</span></span><b class="tnum">' + rsJumlah(bulanIni) + '</b></div><div class="panel"><span class="small muted">Jumlah dalam senarai</span><b class="tnum">' + rsJumlah(list) + '</b><span class="small muted">' + list.length + " resit</span></div></div>" +
+      '<section class="panel"><div class="toolbar">' + searchBox("rs.q", "Cari kedai, projek, catatan atau jumlah") + filterSelect("rs.bulan", "Bulan", [["", "Semua bulan"]].concat(bln.map((b) => [b, rsBulanNama(b)]))) + '</div><div class="toolbar">' + chips("rs.kat", [["Semua", "Semua"]].concat(Object.entries(RS_KAT))) + "</div>" +
+      (list.length ? '<ul class="rs-senarai">' + list.map((x) => '<li><button type="button" class="rs-baris" data-action="rs-buka" data-id="' + esc(x.resit_id) + '"><span class="rs-thumb">' + rsThumb(x) + '</span><span class="rs-isi"><b data-no-tr>' + esc(x.kedai) + '</b><span class="small muted"><span class="tnum">' + esc(fmtDate(x.tarikh)) + "</span> · <span>" + esc(RS_KAT[x.kategori] || x.kategori) + "</span> · <span data-no-tr>" + esc(namaPapar(x.oleh)) + (nama(x) ? " · " + esc(nama(x)) : "") + '</span></span></span><b class="tnum">' + money(x.jumlah_sen) + "</b></button></li>").join("") + "</ul>"
+        : empty(semua.length ? "Tiada resit sepadan dengan tapisan ini." : "Belum ada resit. Tekan + Resit Baharu untuk mula.")) + "</section>";
+  }
+  const rsThumb = (x) => (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.thumb || "") ? '<img src="' + x.thumb + '" alt="">' : icon("documents"));
+
+  /** Dua cara: kamera (telefon sahaja) atau fail. Beberapa fail = halaman untuk satu resit. */
+  const rsPilihHtml = (kecil) => (rsTelefon() ? '<label class="' + (kecil ? "btn" : "rs-cara utama") + '">' + icon("kamera") + "<b>Ambil gambar</b>" + (kecil ? "" : "<span>Terus buka kamera</span>") + '<input type="file" class="sr" data-rs-fail accept="image/*" capture="environment"></label>' : "") +
+    '<label class="' + (kecil ? "btn" : "rs-cara") + '">' + icon("muatnaik") + "<b>Muat naik fail</b>" + (kecil ? "" : "<span>" + (rsTelefon() ? "Gambar dari galeri atau PDF" : "Gambar atau PDF. Klik di sini, atau seret dan lepaskan fail.") + "</span>") + '<input type="file" class="sr" data-rs-fail accept="image/*,application/pdf,.pdf" multiple></label>';
+  function rsDengarFail(bekas, terima) {
+    bekas.addEventListener("change", (ev) => { if (!ev.target.matches("[data-rs-fail]")) return; ev.stopPropagation(); const l = [...ev.target.files]; ev.target.value = ""; if (l.length) terima(l); });
+    bekas.addEventListener("dragover", (ev) => { if (!adaFail(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; bekas.classList.add("lepas"); });
+    bekas.addEventListener("dragleave", (ev) => { if (!bekas.contains(ev.relatedTarget)) bekas.classList.remove("lepas"); });
+    bekas.addEventListener("drop", (ev) => { if (!adaFail(ev)) return; ev.preventDefault(); bekas.classList.remove("lepas"); const l = [...ev.dataTransfer.files]; if (l.length) terima(l); });
+  }
+  function rsBaru() {
+    openInfo({ title: "Resit Baharu", body: '<div class="rs-pilih">' + rsPilihHtml(false) + '</div><p class="small muted" style="margin-top:12px">Resit panjang? Pilih sehingga 5 gambar untuk satu resit.</p>' });
+    rsDengarFail(modal.querySelector(".rs-pilih"), (l) => { rsBorang({ halaman: [] }); rsTambahFail(l); });
+  }
+
+  let RSB = null; // borang resit baharu yang sedang dibuka: { halaman: [{ nama, mime, data, thumb, url }], bacaan }
+  async function rsTambahFail(senarai) {
+    const b = RSB; if (!b) return;
+    for (const g of senarai) {
+      if (b.halaman.length >= RS_MAKS) { toast("Maksimum 5 halaman untuk satu resit."); break; }
+      try {
+        let h;
+        if (g.type === "application/pdf" || /\.pdf$/i.test(g.name)) {
+          if (g.size > RS_BAIT) throw new Error(g.name + ": maks 5 MB.");
+          h = { nama: g.name, mime: "application/pdf", data: await ltBacaBase64(g), thumb: "" };
+        } else {
+          const url = await fotoMampat(g, 2000, .8);
+          h = { nama: (g.name || "resit").replace(/\.[A-Za-z0-9]{1,5}$/, "") + ".jpg", mime: "image/jpeg", data: url.split(",")[1], thumb: await fotoMampat(g, 160, .6), url };
+        }
+        if (b.halaman.concat(h).reduce((n, x) => n + x.data.length * .75, 0) > RS_BAIT) throw new Error("Fail terlalu besar (maks 5 MB untuk satu resit).");
+        b.halaman.push(h); rsHalamanPapar(b); rsBaca(b, h);
+      } catch (e) { toast(e.message); }
+    }
+  }
+  function rsHalamanPapar(b) {
+    const el = b === RSB && modal.querySelector(".rs-halaman"); if (!el) return;
+    el.innerHTML = b.halaman.map((h, i) => '<li class="rs-hal">' + (h.url ? '<img src="' + h.url + '" alt="Halaman ' + (i + 1) + '">' : '<span class="rs-pdf">' + icon("documents") + '<span class="small" data-no-tr>' + esc(h.nama) + "</span></span>") + '<button type="button" class="icon-btn" data-rs-buang="' + i + '" aria-label="Buang halaman ' + (i + 1) + '">' + icon("close") + "</button></li>").join("");
+    modal.querySelector(".rs-tiada").hidden = !!b.halaman.length;
+  }
+  /** Isi medan yang belum disentuh pengguna sahaja. Bacaan "yakin" (ada perkataan JUMLAH / TOTAL) mengatasi bacaan halaman lain yang tidak pasti. */
+  async function rsBaca(b, h) {
+    const papar = (t, nada) => { const s = b === RSB && modal.querySelector(".rs-baca"); if (s) { s.textContent = t; s.className = "rs-baca " + (nada || ""); } };
+    b.sibuk = (b.sibuk || 0) + 1; papar("Membaca resit… Anda boleh terus mengisi.", "sibuk");
+    let o = null;
+    try { o = (await LIVE.api("resit.baca", { fail: { nama: h.nama, mime: h.mime, data: h.data } })).bacaan; } catch (e) { /* pengguna mengisi sendiri */ }
+    b.sibuk--;
+    const form = b === RSB && modal.open && modal.querySelector("form.rs-borang"); if (!form || !b.halaman.includes(h)) return;
+    const isi = (n, v, tulis) => { const el = form.querySelector('[name="' + n + '"]'); if (!v || !el || b.sentuh[n] || (el.value && !tulis)) return; el.value = n === "tarikh" ? isoKeHbt(v) : v; el.closest(".field").classList.add("rs-auto"); b.dibaca = true; };
+    if (o) { isi("jumlah", o.jumlah, o.yakin && !b.yakin); if (o.yakin) b.yakin = true; isi("tarikh", o.tarikh); isi("kedai", o.kedai); isi("kategori", o.kategori); }
+    if (b.sibuk) return;
+    if (b.dibaca) papar("Medan bertanda hijau dibaca automatik. Semak dengan resit sebelum simpan.", "siap");
+    else papar("Resit tidak dapat dibaca. Sila isi sendiri.", "gagal");
+  }
+  /** v = { halaman } untuk resit baharu, atau rekod sedia ada (butiran sahaja; gambar tidak berubah). ralat = mesej kegagalan simpan tadi. */
+  function rsBorang(v, ralat) {
+    const id = v.resit_id || "", pj = v.project_id ? pjCari(v.project_id) : null;
+    const b = id ? null : Object.assign({ halaman: v.halaman || [], sentuh: v.sentuh || {}, yakin: !!v.yakin, dibaca: false }, {});
+    openForm({ live: true, title: id ? "Sunting Resit" : "Resit Baharu", submit: "Simpan Resit", intro: ralat ? '<p class="pl-ralat" role="alert">' + esc(ralat) + "</p>" : "", fields: [
+      { name: "jumlah", label: "Jumlah (RM)", required: true, maxlength: 14, value: v.jumlah != null ? v.jumlah : v.jumlah_sen ? (v.jumlah_sen / 100).toFixed(2) : "" },
+      { name: "tarikh", label: "Tarikh resit", type: "date", required: true, value: v.tarikh || "", max: TODAY },
+      { name: "kedai", label: "Kedai", required: true, maxlength: 150, value: v.kedai || "" },
+      { name: "kategori", label: "Kategori", type: "select", required: true, options: [["", "Pilih kategori…"]].concat(Object.entries(RS_KAT)), value: v.kategori || "" },
+      { name: "projek", label: "Projek (pilihan)", full: true, maxlength: 250, value: pj ? pjLabel(pj) : v.project_id ? "[" + v.project_id + "]" : "" },
+      { name: "catatan", label: "Catatan (pilihan)", type: "textarea", full: true, maxlength: 500, value: v.catatan || "" }
+    ], onSubmit: async (d) => {
+      d.project_id = pjRefDariTeks(d.projek); delete d.projek;
+      const semula = (m) => { if (modal.open) toast(m); else rsBorang(Object.assign({}, v, d, b ? { halaman: b.halaman, sentuh: { jumlah: 1, tarikh: 1, kedai: 1, kategori: 1 } } : {}), m); }; // gambar dan isian tidak hilang
+      if (b && !b.halaman.length) return semula("Tambah gambar atau PDF resit.");
+      toast("Menyimpan resit…");
+      try {
+        const o = await LIVE.api("resit.save", Object.assign(d, id ? { resit_id: id, version: v.version } : { fail: b.halaman.map((h) => ({ nama: h.nama, mime: h.mime, data: h.data })), thumb: (b.halaman.find((h) => h.thumb) || {}).thumb || "" }));
+        rsGanti(o.resit); toast(id ? "Resit dikemas kini." : "Resit disimpan."); if (currentRoute() === "resit") { refresh(); if (!modal.open) rsButiran(o.resit.resit_id, !id); }
+      } catch (e) { if (e.code === "KONFLIK") { toast(e.message); rsMuatSemula(); } else semula(e.message || "Ralat."); }
+    } });
+    const form = modal.querySelector("form"); form.classList.add("rs-borang");
+    form.querySelector("[name=jumlah]").setAttribute("inputmode", "decimal"); form.querySelector("[name=jumlah]").placeholder = "0.00";
+    pjPemilih(form.querySelector("[name=projek]"));
+    RSB = b; if (!b) return;
+    const atas = document.createElement("div"); atas.className = "rs-atas";
+    atas.innerHTML = '<ul class="rs-halaman"></ul><p class="rs-tiada small muted">Belum ada gambar resit.</p><div class="rs-tambah">' + rsPilihHtml(true) + '</div><p class="rs-baca" role="status"></p>';
+    form.querySelector(".form-grid").insertAdjacentElement("beforebegin", atas);
+    rsDengarFail(atas, rsTambahFail); rsHalamanPapar(b);
+    atas.addEventListener("click", (ev) => { const x = ev.target.closest("[data-rs-buang]"); if (x) { b.halaman.splice(+x.dataset.rsBuang, 1); rsHalamanPapar(b); } });
+    const sentuh = (ev) => { const n = ev.target.name || (ev.target.closest(".tarikh-wrap") ? "tarikh" : ""); if (!n) return; b.sentuh[n] = 1; const w = ev.target.closest(".field"); if (w) w.classList.remove("rs-auto"); };
+    form.addEventListener("input", sentuh); form.addEventListener("change", sentuh);
+    const tutup = () => { if (modal.open && form.isConnected) return; if (RSB === b) RSB = null; modal.removeEventListener("close", tutup); }; // abaikan acara close daripada modal sebelumnya
+    modal.addEventListener("close", tutup);
+  }
+  function rsGanti(x) { if (!LD.resit) return; const l = LD.resit.resit, i = l.findIndex((y) => y.resit_id === x.resit_id); if (i >= 0) l[i] = x; else l.push(x); }
+  function rsMuatSemula() { LD.resit = null; LD.err.resit = null; refresh(); }
+
+  const RS_FAIL = new Map(); // halaman yang sudah dimuat (kekal sehingga halaman dimuat semula)
+  async function rsButiran(id, baharu) {
+    const x = rsCari(id); if (!x) { toast("Resit tidak dijumpai. Muat semula dan cuba lagi."); return; }
+    const pj = x.project_id ? pjCari(x.project_id) : null, di = ' data-id="' + esc(id) + '"';
+    openInfo({ title: x.kedai, actions: (x.bolehUrus ? '<button type="button" class="btn btn-bahaya" data-action="rs-buang"' + di + ">" + icon("trash") + " <span>Buang</span></button> " + btn("Sunting", "rs-sunting", "", di) + " " : "") + (baharu ? btn("+ Resit seterusnya", "rs-baru", "primary") + " " : ""),
+      body: (baharu ? '<p class="rs-baca siap" role="status">Resit disimpan.</p>' : "") + '<div class="rs-lihat" data-resit="' + esc(id) + '">' + x.halaman.map((h, i) => '<figure data-hal="' + i + '"><p class="muted" role="status">Memuatkan gambar…</p></figure>').join("") + "</div>" +
+        detailList([["Jumlah", '<b class="tnum">' + money(x.jumlah_sen) + "</b>"], ["Tarikh resit", '<span class="tnum">' + esc(fmtDate(x.tarikh)) + "</span>"], ["Kategori", "<span>" + esc(RS_KAT[x.kategori] || x.kategori) + "</span>"],
+          ["Projek", x.project_id ? '<span data-no-tr>' + esc(pj ? pj.nama : x.project_id) + "</span>" : "—"], ["Disimpan oleh", esc(namaPapar(x.oleh)) + ' · <span class="tnum">' + esc(fmtDateTime(x.created_at)) + "</span>"], ["ID", '<span class="tnum small">' + esc(id) + "</span>"],
+          ["Catatan", x.catatan ? '<span data-no-tr>' + esc(x.catatan).replace(/\n/g, "<br>") + "</span>" : "—"]]) });
+    for (let i = 0; i < x.halaman.length; i++) {
+      const tempat = () => modal.open && modal.querySelector('.rs-lihat[data-resit="' + id + '"] [data-hal="' + i + '"]');
+      if (!tempat()) return;
+      try {
+        const k = id + "#" + i; let o = RS_FAIL.get(k);
+        if (!o) { o = await LIVE.api("resit.fail", { resit_id: id, halaman: i }); if (!/^(image\/(jpeg|png)|application\/pdf)$/.test(o.mime) || !/^[A-Za-z0-9+/=]+$/.test(o.data)) throw new Error("Data fail tidak sah."); RS_FAIL.set(k, o); }
+        const el = tempat(); if (!el) return;
+        const pdf = o.mime === "application/pdf", url = URL.createObjectURL(new Blob([Uint8Array.from(atob(o.data), (c) => c.charCodeAt(0))], { type: o.mime }));
+        modal.addEventListener("close", () => setTimeout(() => URL.revokeObjectURL(url), 60000), { once: true });
+        el.innerHTML = (pdf ? '<div class="rs-pdf">' + icon("documents") + '<span class="small" data-no-tr>' + esc(o.nama) + "</span></div>" : '<img class="foto-penuh" src="data:' + o.mime + ";base64," + o.data + '" alt="Resit halaman ' + (i + 1) + '">') +
+          '<figcaption><a class="btn small" href="' + esc(url) + '" target="_blank" rel="noopener">Buka penuh ↗</a> <a class="btn small" href="' + esc(url) + '" download="' + esc(o.nama) + '">Muat turun</a></figcaption>';
+      } catch (e) { const el = tempat(); if (el) el.innerHTML = note(e.message); }
+    }
+  }
+  async function rsBuang(id) {
+    const x = rsCari(id); if (!x) return;
+    if (!window.confirm("Buang resit ini?\n\n" + x.kedai + "\n" + fmtDate(x.tarikh) + " · " + money(x.jumlah_sen) + "\n\nResit akan hilang daripada senarai untuk semua orang. Rekodnya kekal disimpan.")) return;
+    try { await LIVE.api("resit.buang", { resit_id: id, version: x.version }); LD.resit.resit = rsSemua().filter((y) => y.resit_id !== id); closeModal(); toast("Resit dibuang."); refresh(); }
+    catch (e) { toast(e.message); if (["KONFLIK", "TIDAK_DIJUMPAI"].includes(e.code)) { closeModal(); rsMuatSemula(); } }
+  }
+
   const NAV = [
-    ["Modul", [["dashboard", "Dashboard", viewDashboard], ["planner", "Planner", viewPlanner], ["projects", "Projects", viewProjects], ["tasks", "Tasks", viewTasks], ["operations", "Operations", viewOperations], ["finance", "Finance", viewFinance], ["documents", "Documents", viewDocuments], ["rujukan", "No. Rujukan", viewRujukan], ["payroll", "Slip Gaji", viewPayroll], ["quotation", "Quotation", viewQuotation]]],
+    ["Modul", [["dashboard", "Dashboard", viewDashboard], ["planner", "Planner", viewPlanner], ["projects", "Projects", viewProjects], ["tasks", "Tasks", viewTasks], ["operations", "Operations", viewOperations], ["finance", "Finance", viewFinance], ["documents", "Documents", viewDocuments], ["resit", "Resit", viewResit], ["rujukan", "No. Rujukan", viewRujukan], ["payroll", "Slip Gaji", viewPayroll], ["quotation", "Quotation", viewQuotation]]],
     ["Tetapan", [["access", "Pengguna & Akses", viewAccess], ["staff", "Direktori Staf", viewStaff], ["settings", "Tetapan Sistem", viewSettings]]]
   ];
   const NAV_SOROK = ["finance"];
@@ -4786,6 +4935,10 @@
     "pl-buka"(el) { return plBuka(el.dataset.id); },
     "pl-baru"(el) { plBorang(el.dataset.b ? { tarikh_mula: el.dataset.b } : null); },
     "pl-sunting"(el) { plBorang(plAktiviti(el.dataset.id)); },
+    "rs-baru"() { rsBaru(); },
+    "rs-buka"(el) { rsButiran(el.dataset.id); },
+    "rs-sunting"(el) { const x = rsCari(el.dataset.id); if (x) rsBorang(x); },
+    "rs-buang"(el) { return rsBuang(el.dataset.id); },
     "pl-buang"(el) { return plBuang(el.dataset.id); },
     "pl-status"(el) { return plTukarStatus(el.dataset.id, el.dataset.b); },
     "live-detail"(el) { openLiveDetail(el.dataset.kunci); },
