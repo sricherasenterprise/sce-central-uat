@@ -856,15 +856,13 @@
       s2.push(ccKpi({ label: "Kaedah 3A aktif", nilai: sa.filter((o) => o.kaedah === "3A").length, sub: "Signboard + akhbar", nada: "aksen" }));
       s2.push(ccKpi({ label: "Kaedah 3B aktif", nilai: sa.filter((o) => o.kaedah === "3B").length, sub: "Signboard sahaja", nada: "aksen" }));
       const bl = ord.filter(ccSbBelumLengkap).length;
-      s2.push(ccKpi({ label: "Belum lengkap", nilai: bl, sub: "Gambar, Laman Web atau Akhbar", nada: bl ? "warn" : "good", route: "dbkl", penapis: sb({ "sb.st": "Belum lengkap" }) }));
+      s2.push(ccKpi({ label: "Belum lengkap", nilai: bl, sub: "Gambar, surat, deraf atau akhbar", nada: bl ? "warn" : "good", route: "dbkl", penapis: sb({ "sb.st": "Belum lengkap" }) }));
     }
     let lengkap = "";
     if (sa && sa.length) {
       const baris = (label, ada, asas) => '<li><span>' + esc(label) + '</span><span class="tnum small">' + ada + " daripada " + asas + " fail</span>" + ccBar([{ nilai: ada, nada: ada === asas ? "good" : "aksen" }], asas, label + ": " + ada + " daripada " + asas) + "</li>";
-      const l = (x) => x.lengkap || {}, a3 = sa.filter((o) => l(o).akhbar !== null && l(o).akhbar !== undefined);
       lengkap = '<div class="cc-ops-blok">' + ccKadKepala("Kelengkapan fail aktif", "Bilangan fail yang sudah ada bahan") + '<ul class="cc-lengkap">' +
-        baris("Gambar", sa.filter((o) => l(o).gambar > 0).length, sa.length) + baris("Laman Web", sa.filter((o) => l(o).lamanWeb > 0).length, sa.length) +
-        (a3.length ? baris("Akhbar", a3.filter((o) => l(o).akhbar > 0).length, a3.length) : "") + "</ul></div>";
+        SB_BAHAN.map((b) => { const perlu = sa.filter((o) => sbBahan(o).some((x) => x.k === b.k)); return perlu.length ? baris(b.nama, perlu.filter((o) => o.lengkap[b.k] > 0).length, perlu.length) : ""; }).join("") + "</ul></div>";
     }
     const ordList = r.orderTertunggak ? (r.orderTertunggak.length ? '<ul class="live-list">' + r.orderTertunggak.map((o) => '<li><span class="tnum">' + esc(o.id) + "</span><span>" + esc(o.tetuan) + " · Kaedah " + esc(o.kaedah) + "</span></li>").join("") + "</ul>" : '<p class="muted small">Tiada fail signboard aktif.</p>') : "";
     const kad2 = '<div class="cc-kad">' + ccKadKepala("Signboard Kaedah 3A / 3B", "Fail signboard dalam SCE CENTRAL", routeLink("dbkl", "Buka")) + '<div class="cc-mini-grid cc-mini-' + s2.length + '">' + s2.join("") + "</div>" + lengkap +
@@ -948,7 +946,7 @@
     return '<button type="button" class="btn small" data-action="cc-pergi" data-route="' + esc(route) + '" data-key="' + esc(k.join("|")) + '" data-val="' + esc(k.map((x) => penapis[x]).join("|")) + '">' + esc(label) + "</button>";
   };
   const ccBila = (iso) => { const n = diffDays(iso, TODAY); return (n === 0 ? "Hari ini" : n === 1 ? "Esok" : "Dalam " + n + " hari") + " · " + isoKeHbt(iso); };
-  const ccSbBelumLengkap = (o) => o.lengkap && (!o.lengkap.gambar || !o.lengkap.lamanWeb || o.lengkap.akhbar === 0); // sama dengan DBKL → Belum lengkap
+  const ccSbBelumLengkap = (o) => sbBelum(o).length > 0; // sama dengan DBKL → Belum lengkap
   function ccAmaranSenarai() {
     const staf = LIVE_USER.role === "STAFF", t = (LD.tasks && LD.tasks.tasks) || [], out = [];
     // 1. Tugasan lewat, paling lama dahulu (skop role ditapis server)
@@ -968,7 +966,7 @@
     }
     // 4. Fail signboard belum lengkap
     const bl = ord.filter(ccSbBelumLengkap).length;
-    if (bl) out.push({ nada: "warn", tajuk: bl + " fail signboard belum lengkap", butiran: "Gambar, Laman Web atau Keratan Akhbar belum ada", aksi: ccPergiBtn("Lihat senarai", "dbkl", { "sb.st": "Belum lengkap", "sb.q": "" }) });
+    if (bl) out.push({ nada: "warn", tajuk: bl + " fail signboard belum lengkap", butiran: "Ada gambar, surat, deraf atau akhbar yang belum dimuat naik", aksi: ccPergiBtn("Lihat senarai", "dbkl", { "sb.st": "Belum lengkap", "sb.q": "" }) });
     // 5. Program / pemasangan dalam 7 hari
     const dekat = [];
     prg.forEach((p) => { const d = pjTarikhIso(p.tarikh); if (d && d >= TODAY && diffDays(d, TODAY) <= 7 && !["Batal", "Ditangguh"].includes(p.kategori)) dekat.push({ d, tajuk: (PJ_JENIS[p.jenis] || p.jenis) + ": " + p.tetuan, butiran: p.lokasi || "" }); });
@@ -997,7 +995,7 @@
     const kad = (p) => {
       let kemajuan = "";
       if (p.asal === "program") kemajuan = ccKemajuan([["event", "Event"], ["report", "Report"], ["submission", "Submission"]].filter(([t]) => p.tahapEff[t] !== "na").map(([t, n]) => ({ label: n, siap: p.tahapEff[t] === "siap" })));
-      else if (p.asal === "order" && p.src.lengkap) { const l = p.src.lengkap; kemajuan = ccKemajuan([{ label: "Gambar", siap: l.gambar > 0 }, { label: "Laman Web", siap: l.lamanWeb > 0 }].concat(l.akhbar === null ? [] : [{ label: "Akhbar", siap: l.akhbar > 0 }])); }
+      else if (p.asal === "order" && p.src.lengkap) { const sb = sbBahan(p.src), ada = sb.filter((x) => x.ada).length, t = ada + " daripada " + sb.length + " bahan lengkap"; kemajuan = ccBar([{ nilai: ada, nada: ada === sb.length ? "good" : "aksen" }], sb.length, t) + '<p class="small cc-pj-meta">' + t + "</p>"; }
       else if (p.asal === "manual") { const ak = p.tugasan.filter((x) => x.status !== "CANCELLED"), sp = ak.filter((x) => x.status === "COMPLETED").length; kemajuan = ak.length ? ccBar([{ nilai: sp, nada: "aksen" }], ak.length, sp + " daripada " + ak.length + " tugasan selesai") + '<p class="small cc-pj-meta">' + sp + " daripada " + ak.length + " tugasan selesai</p>" : '<p class="small cc-pj-meta">Belum ada tugasan</p>'; }
       const butang = p.asal === "program" ? pjButangDok(p) : "";
       return '<li class="cc-pj"><div class="cc-pj-kepala"><button type="button" class="text-link pj-nama" data-action="pj-buka" data-ref="' + esc(p.ref) + '">' + esc(p.nama) + "</button>" + pjBadge(p.status) + "</div>" +
@@ -1433,12 +1431,40 @@
   const SB_TONE = { AKTIF: "info", SELESAI: "good" };
   const sbBadge = (o) => badge(o.status === "SELESAI" ? "Selesai" : "Aktif", SB_TONE[o.status] || "info");
   const sbRef = (o) => "ORD-" + pjSlug(o.id);
-  /** Tiga penanda kelengkapan. ok = ada, kosong = belum, na = tidak perlu (3B: akhbar). */
+  /** Bahan kelengkapan (16/12/2026, pemilik): [kunci order.lengkap, nama, kategori Documents]. Kunci yang tiada dalam data diabaikan. */
+  const SB_BAHAN = [["gambar", "Gambar Tapak", ""], ["suratArahan", "Surat Arahan Kaedah 3 DBKL"], ["submitDeraf", "Surat Submit Deraf + Acknowledgement"], ["deraf", "Deraf"],
+    ["tapak", "Signboard Tapak Cadangan DBKL"], ["lamanWeb", "Signboard Laman Web DBKL", "Signboard Laman Web"], ["suratJawapan", "Surat Jawapan Kaedah 3 DBKL"],
+    ["submitLaporan", "Surat Submit Laporan + Acknowledgement"], ["akhbarSoftcopy", "Iklan Akhbar Softcopy"], ["akhbar", "Keratan Akhbar"]].map(([k, nama, kat]) => ({ k, nama, kat: kat === undefined ? nama : kat }));
+  const sbBahan = (o) => SB_BAHAN.filter((b) => o.lengkap && o.lengkap[b.k] !== undefined && o.lengkap[b.k] !== null).map((b) => Object.assign({ ada: o.lengkap[b.k] }, b));
+  const sbBelum = (o) => sbBahan(o).filter((b) => !b.ada);
+  /** Ringkasan kelengkapan: kiraan + nama bahan yang belum ada. */
   function sbTanda(o, panjang) {
-    const l = o.lengkap; if (!l) return '<span class="muted small">—</span>';
-    const t = (nama, n, ditanda) => '<span class="sb-tanda ' + (n === null ? "na" : n > 0 ? "ok" : "belum") + '" title="' + esc(nama + ": " + (n === null ? "tidak perlu (3B)" : ditanda ? "ditanda selesai" : n > 0 ? n + " ada" : "belum ada")) + '">' +
-      (n === null ? "–" : n > 0 ? "✓" : "○") + " " + esc(panjang ? nama : nama.split(" ")[0]) + "</span>";
-    return '<span class="sb-tanda-baris">' + t("Gambar", l.gambar) + t("Laman Web", l.lamanWeb) + t("Akhbar", l.akhbar, o.akhbarTanda) + "</span>";
+    const semua = sbBahan(o); if (!semua.length) return '<span class="muted small">—</span>';
+    const belum = sbBelum(o), n = semua.length - belum.length, had = panjang ? 0 : 2;
+    return '<span class="sb-ringkas"><span class="sb-tanda ' + (belum.length ? "belum" : "ok") + ' tnum">' + (belum.length ? "○ " : "✓ ") + n + " / " + semua.length + "</span>" +
+      (had && belum.length ? '<span class="small muted sb-belum" title="' + esc("Belum ada: " + belum.map((b) => b.nama).join(", ")) + '">' + belum.slice(0, had).map((b) => "<span>" + esc(b.nama) + "</span>").join(", ") + (belum.length > had ? " +" + (belum.length - had) : "") + "</span>" : "") + "</span>";
+  }
+  const sbIkon = (ada) => '<span class="sb-tanda ' + (ada ? "ok" : "belum") + '" role="img" aria-label="' + (ada ? "Ada" : "Belum ada") + '">' + (ada ? "✓" : "○") + "</span>";
+  /** Senarai semak dalam fail: satu baris setiap bahan, dengan fail dan butang muat naik. PDF boleh dilepaskan terus pada baris. */
+  function sbSenaraiHtml(o) {
+    return '<ul class="sb-senarai" id="sb-dok" data-id="' + esc(o.id) + '" data-ref="' + esc(sbRef(o)) + '">' + sbBahan(o).filter((b) => b.kat).map((b) =>
+      '<li data-sb-kat="' + esc(b.kat) + '"><span data-sb-ikon="' + b.k + '">' + sbIkon(b.ada) + '</span><div class="sb-bahan"><b>' + esc(b.nama) + '</b><div class="sb-fail small muted" data-kat="' + esc(b.kat) + '" role="status">Memuatkan dokumen…</div>' +
+      (b.k === "akhbar" ? '<div id="sb-akhbar">' + sbAkhbarHtml(o) + "</div>" : "") + "</div>" +
+      btn("+ PDF", "sb-dok", "small", ' data-id="' + esc(o.id) + '" data-kat="' + esc(b.kat) + '" aria-label="' + esc("Tambah PDF " + b.nama) + '"') + "</li>").join("") +
+      '<li class="sb-lain" hidden><span></span><div class="sb-bahan"><b>Dokumen lain</b><div class="sb-fail small muted" data-kat="*"></div></div></li></ul>';
+  }
+  function sbSenaraiSedia(id) {
+    const ul = document.getElementById("sb-dok"); if (!ul) return;
+    const baris = (ev) => ev.target.closest && ev.target.closest("li[data-sb-kat]");
+    ul.addEventListener("dragover", (ev) => { if (!adaFail(ev)) return; ev.preventDefault(); ul.querySelectorAll(".lepas").forEach((x) => x.classList.remove("lepas")); const li = baris(ev); if (li) li.classList.add("lepas"); });
+    ul.addEventListener("dragleave", (ev) => { if (!ul.contains(ev.relatedTarget)) ul.querySelectorAll(".lepas").forEach((x) => x.classList.remove("lepas")); });
+    ul.addEventListener("drop", (ev) => { const li = baris(ev); if (!li || !adaFail(ev)) return; ev.preventDefault(); li.classList.remove("lepas"); sbDokTambah(id, li.dataset.sbKat, 0, [...ev.dataTransfer.files]); });
+  }
+  /** Kemas kini tanda dan status dalam fail yang sedang dibuka. */
+  function sbKemasTanda(o) {
+    sbBahan(o).forEach((b) => { const x = modal.querySelector('[data-sb-ikon="' + b.k + '"]'); if (x) x.innerHTML = sbIkon(b.ada); });
+    const t = modal.querySelector(".sb-ringkas"); if (t) t.outerHTML = sbTanda(o, true);
+    const s = document.getElementById("sb-status-fail"); if (s) s.innerHTML = sbBadge(o);
   }
   /** 15/12/2026 (pemilik): 3A boleh tanda keratan akhbar selesai tanpa scan / muat naik PDF. Hanya jika backend menyokong (akhbarTanda). */
   function sbAkhbarHtml(o) {
@@ -1459,8 +1485,7 @@
           if (["dbkl", "operations"].includes(currentRoute())) refresh();
           const o = LD.order.find((x) => x.id === id); if (!o || !kotak.isConnected) return;
           kotak.innerHTML = sbAkhbarHtml(o);
-          const t = modal.querySelector(".sb-tanda-baris"); if (t) t.outerHTML = sbTanda(o, true);
-          const s = document.getElementById("sb-status"); if (s) s.innerHTML = sbBadge(o);
+          sbKemasTanda(o);
         }).catch(() => { c.disabled = false; });
       }).catch((e) => { c.checked = !siap; c.disabled = false; toast(e.message || "Gagal menyimpan tanda."); })
         .finally(() => kotak.removeAttribute("aria-busy"));
@@ -1475,10 +1500,10 @@
     const gate = liveGate("order"); if (gate) return pageHead("DBKL Signboard", "Fail signboard Kaedah 3A dan 3B.") + gate;
     if (!f("sb.st")) state.filters["sb.st"] = "Semua";
     const kata = f("sb.q").toLowerCase().split(/\s+/).filter(Boolean), st = f("sb.st");
-    const belumLengkap = (o) => o.lengkap && (!o.lengkap.gambar || !o.lengkap.lamanWeb || o.lengkap.akhbar === 0);
+    const belumLengkap = (o) => sbBelum(o).length > 0;
     const all = LD.order.filter((o) => (st === "Semua" || (st === "Aktif" ? o.status !== "SELESAI" : st === "Selesai" ? o.status === "SELESAI" : belumLengkap(o))) &&
       kata.every((w) => [o.id, o.tetuan, o.rujukanJprb, o.kaedah, o.lokasi, o.tajuk].join(" ").toLowerCase().includes(w)));
-    return pageHead("DBKL Signboard", "Satu fail untuk setiap signboard: gambar, PDF laman web DBKL dan keratan akhbar di satu tempat. " + liveStamp("order"),
+    return pageHead("DBKL Signboard", "Satu fail untuk setiap signboard: gambar, surat, deraf, signboard dan akhbar di satu tempat. " + liveStamp("order"),
       btn("Jana Gambar Signboard", "gsb-mula") + " " + btn("Keratan Akhbar", "akh-borang") + " " + btn("+ Fail Signboard", "sb-borang", "primary")) +
       '<div class="toolbar">' + searchBox("sb.q", "Cari Tetuan, JPRB, tajuk") + chips("sb.st", ["Semua", "Aktif", "Selesai", "Belum lengkap"]) + "</div>" +
       '<section class="panel">' + panelHead("Fail Signboard", all.length + " daripada " + LD.order.length + " fail", "", liveTagDev) + table([
@@ -1494,43 +1519,46 @@
   function openLiveOrder(id) {
     const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
     if (!LD.program && !LD.err.program) liveLoad("program"); // perlu untuk pautan dokumen ke projek
-    const butangDok = (kat, label) => btn(label, "sb-dok", "small", ' data-id="' + esc(o.id) + '" data-kat="' + esc(kat) + '"');
     openInfo({ title: o.id + " · " + (o.tetuan || ""), body: detailList([["Tetuan", esc(o.tetuan || "—")], ["No. Rujukan JPRB", esc(o.rujukanJprb || "—")], ["Kaedah", esc(o.kaedah || "—")],
-        ["Tarikh pasang", esc(o.tarikhOrder || "—")], ["Lokasi", esc(o.lokasi || "—")], ["Status", '<span id="sb-status">' + sbBadge(o) + "</span>"], ["Kelengkapan", sbTanda(o, true)], ["Didaftar oleh", esc(o.staf || "—")]]) +
+        ["Tarikh pasang", esc(o.tarikhOrder || "—")], ["Lokasi", esc(o.lokasi || "—")], ["Status", '<span id="sb-status-fail">' + sbBadge(o) + "</span>"], ["Kelengkapan", sbTanda(o, true)], ["Didaftar oleh", esc(o.staf || "—")]]) +
       (o.tajuk ? '<p class="sub-head" style="margin-top:12px">Tajuk projek</p><p class="small" style="white-space:pre-line">' + esc(o.tajuk) + "</p>" : "") +
       (o.catatan ? '<p class="sub-head" style="margin-top:12px">Catatan</p><p class="small" style="white-space:pre-line">' + esc(o.catatan) + "</p>" : "") +
       '<p class="small" style="margin-top:12px">' + btn("Sunting", "sb-borang", "", ' data-id="' + esc(o.id) + '"') + " " + btn("Buka projek (tugasan)", "sb-projek", "", ' data-ref="' + esc(sbRef(o)) + '"') +
       (LD.sbPadam ? " " + btn("Padam fail", "sb-padam", "danger", ' data-id="' + esc(o.id) + '"') : "") + "</p>" +
-      '<h3 class="sub-head" style="margin-top:16px">Dokumen (PDF)</h3><div id="sb-dok" data-ref="' + esc(sbRef(o)) + '"><p class="small muted" role="status">Memuatkan dokumen…</p></div>' +
-      '<p class="small" style="margin-top:8px">' + butangDok("Signboard Laman Web", "+ PDF Laman Web DBKL") + (o.kaedah === "3B" ? "" : " " + butangDok("Keratan Akhbar", "+ PDF Keratan Akhbar")) + "</p>" +
-      '<div id="sb-akhbar">' + sbAkhbarHtml(o) + "</div>" +
-      '<h3 class="sub-head" style="margin-top:16px">Gambar Signboard</h3><div id="galeri-foto" data-order="' + esc(o.id) + '"><p class="small muted" role="status">Memuatkan gambar…</p></div>',
-      actions: btn("Jana Gambar (PPTX / PDF)", "sb-laporan", "", ' data-id="' + esc(o.id) + '"') + " " + (o.kaedah === "3B" ? "" : btn("Keratan Akhbar", "akh-borang", "", ' data-tetuan="' + esc(o.tetuan || "") + '" data-jprb="' + esc(o.rujukanJprb || "") + '" data-tarikh="' + esc(o.tarikhPasang || "") + '"') + " ") +
+      '<h3 class="sub-head" style="margin-top:16px">Dokumen (PDF)</h3><p class="small muted">Seret PDF ke baris yang betul, atau tekan + PDF.</p>' + sbSenaraiHtml(o) +
+      '<h3 class="sub-head" style="margin-top:16px">' + (o.lengkap ? '<span data-sb-ikon="gambar">' + sbIkon(o.lengkap.gambar) + "</span> " : "") + 'Gambar Signboard</h3><div id="galeri-foto" data-order="' + esc(o.id) + '"><p class="small muted" role="status">Memuatkan gambar…</p></div>',
+      actions: btn("Laporan Penuh (PDF)", "sb-penuh", "", ' data-id="' + esc(o.id) + '"') + " " + btn("Jana Gambar (PPTX / PDF)", "sb-laporan", "", ' data-id="' + esc(o.id) + '"') + " " + (o.kaedah === "3B" ? "" : btn("Keratan Akhbar", "akh-borang", "", ' data-tetuan="' + esc(o.tetuan || "") + '" data-jprb="' + esc(o.rujukanJprb || "") + '" data-tarikh="' + esc(o.tarikhPasang || "") + '"') + " ") +
         btn("+ Tambah Gambar", "foto-tambah", "primary", ' data-id="' + esc(o.id) + '"') });
     fotoMuat(o.id);
-    sbDokMuat(sbRef(o)); sbAkhbarSedia(o.id);
+    sbDokMuat(sbRef(o)); sbAkhbarSedia(o.id); sbSenaraiSedia(o.id);
   }
   /** Senarai dokumen fail (Documents, rujukan PROJEK = ORD-<id>). Tunggu DK.list jika belum dimuat. */
   function sbDokMuat(ref, cubaan) {
     const el = document.querySelector('#sb-dok[data-ref="' + ref + '"]'); if (!el) return;
-    if (DK.err) { el.innerHTML = '<p class="small muted">' + esc(DK.err) + "</p>"; return; }
+    const tempat = [...el.querySelectorAll(".sb-fail")];
+    if (DK.err) { tempat.forEach((t) => { t.textContent = t.dataset.kat === "*" ? "" : DK.err; }); return; }
     if (!DK.list) { dkLoad(); if ((cubaan || 0) < 40) setTimeout(() => sbDokMuat(ref, (cubaan || 0) + 1), 500); return; }
-    const docs = DK.list.filter((d) => d.rujukan_jenis === "PROJEK" && d.rujukan === ref && !d.tersembunyi);
-    el.innerHTML = docs.length ? '<ul class="live-list">' + docs.map((d) => '<li><button type="button" class="text-link" data-action="dk-lihat" data-id="' + esc(d.doc_id) + '">' + esc(d.tajuk) + "</button><span>" + esc(d.kategori) +
-      (d.jenis === "PDF" && d.saiz_bait ? " · " + esc(dkSaiz(d.saiz_bait)) : "") + '</span><span class="muted small">' + esc(namaPapar(d.oleh || "")) + " · " + esc(dkTarikh(d.updated_at || d.created_at)) + "</span></li>").join("") + "</ul>"
-      : '<p class="small muted">Belum ada PDF. Muat naik PDF laman web DBKL' + (ref && (LD.order || []).some((x) => sbRef(x) === ref && x.kaedah === "3B") ? "" : " dan keratan akhbar yang telah ditampal") + ".</p>";
+    const docs = DK.list.filter((d) => d.rujukan_jenis === "PROJEK" && d.rujukan === ref && !d.tersembunyi).sort(sbSusunDok), dikenali = tempat.map((t) => t.dataset.kat);
+    tempat.forEach((t) => {
+      const milik = docs.filter((d) => (t.dataset.kat === "*" ? !dikenali.includes(d.kategori) : d.kategori === t.dataset.kat));
+      if (t.dataset.kat === "*") t.closest("li").hidden = !milik.length;
+      t.innerHTML = milik.length ? milik.map((d) => '<div><button type="button" class="text-link" data-action="dk-lihat" data-id="' + esc(d.doc_id) + '">' + esc(d.tajuk) + "</button> <span>" + (t.dataset.kat === "*" ? esc(d.kategori) + " · " : "") + (d.jenis === "PDF" && d.saiz_bait ? esc(dkSaiz(d.saiz_bait)) : "Pautan") + " · " + esc(namaPapar(d.oleh || "")) + " · " + esc(dkTarikh(d.updated_at || d.created_at)) + "</span></div>").join("")
+        : t.dataset.kat === "Keratan Akhbar" && document.querySelector("#sb-akhbar-cek:checked") ? "" : "Belum ada PDF";
+    });
   }
+  const sbSusunDok = (a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.doc_id).localeCompare(String(b.doc_id));
   /** Muat naik PDF ke Documents, dipaut ke projek fail ini. Tunggu senarai Program (untuk pemilih projek). */
-  function sbDokTambah(id, kat, cubaan) {
+  function sbDokTambah(id, kat, cubaan, fail) {
     const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
-    if (!LD.program && !LD.err.program && (cubaan || 0) < 30) { if ((cubaan || 0) === 0) toast("Menyediakan…"); liveLoad("program"); setTimeout(() => sbDokTambah(id, kat, (cubaan || 0) + 1), 500); return; }
+    if (!LD.program && !LD.err.program && (cubaan || 0) < 30) { if ((cubaan || 0) === 0) toast("Menyediakan…"); liveLoad("program"); setTimeout(() => sbDokTambah(id, kat, (cubaan || 0) + 1, fail), 500); return; }
     dkBorang(null, sbRef(o), kat, () => sbSegar(() => openLiveOrder(id)));
     const tj = modal.querySelector("[name=tajuk]");
-    if (tj && !tj.value) tj.value = (kat === "Keratan Akhbar" ? "THE SUN, UM DAN NANYANG " : "SIGNBOARD LAMAN WEB DBKL ") + (/^TETUAN\b/i.test(o.tetuan) ? "" : "TETUAN ") + String(o.tetuan || "").toUpperCase() + (kat === "Keratan Akhbar" && o.tarikhOrder ? " " + o.tarikhOrder.replace(/\//g, ".") : "");
+    if (tj && !tj.value) tj.value = ((kat === "Keratan Akhbar" ? "THE SUN, UM DAN NANYANG " : kat === "Signboard Laman Web" ? "SIGNBOARD LAMAN WEB DBKL " : kat.toUpperCase() + " ") + gsbTetuan(o) + (kat === "Keratan Akhbar" && o.tarikhOrder ? " " + o.tarikhOrder.replace(/\//g, ".") : "")).slice(0, 150);
+    if (fail && fail.length) isiFail(modal.querySelector("[name=fail]"), fail);
   }
   function sbBorang(id, selepas) {
     const o = id ? (LD.order || []).find((x) => x.id === id) : null;
-    openForm({ live: true, liveNota: "Disimpan dalam SCE CENTRAL. Status automatik: Selesai apabila Gambar, Laman Web dan Akhbar lengkap (3B tanpa Akhbar), selainnya Aktif.", title: o ? "Sunting " + o.id : "Fail Signboard Baharu", submit: o ? "Simpan" : "Cipta fail", fields: [
+    openForm({ live: true, liveNota: "Disimpan dalam SCE CENTRAL. Status automatik: Selesai apabila semua bahan dalam senarai semak lengkap (3B tanpa akhbar), selainnya Aktif.", title: o ? "Sunting " + o.id : "Fail Signboard Baharu", submit: o ? "Simpan" : "Cipta fail", fields: [
       { name: "tetuan", label: "Tetuan", required: true, full: true, maxlength: 150, value: o ? o.tetuan : "" },
       { name: "kaedah", label: "Kaedah", type: "select", required: true, options: [["3A", "Kaedah 3A (signboard + akhbar)"], ["3B", "Kaedah 3B (signboard sahaja)"]], value: o ? o.kaedah : "3A" },
       { name: "jprb", label: "No. Rujukan JPRB (contoh 5327/2026)", maxlength: 60, value: o ? o.rujukanJprb : "" },
@@ -1607,6 +1635,22 @@
     const sel = modal.querySelector("[name=fail_sb]");
     if (sel) sel.addEventListener("change", () => { if (sel.value === "__BARU") sbBorang("", (idBaru) => gsbMula(idBaru)); });
   }
+  const gsbImej = (mime, data) => new Promise((ok, gagal) => { const im = new Image(); im.onload = () => ok({ src: im.src, w: im.naturalWidth, h: im.naturalHeight, ext: /png/.test(mime) ? "png" : "jpeg", b64: data }); im.onerror = () => gagal(new Error("Imej tidak dapat dibaca.")); im.src = "data:" + mime + ";base64," + data; });
+  /** Isi GSB.gambar daripada fail. kekal = guna semula susunan, pilihan dan zoom jika gambar dalam fail masih sama. Pulangkan senarai gambar fail. */
+  async function gsbMuatFoto(id, status, kekal) {
+    const foto = (await LIVE.api("foto.list", { order_id: id })).foto.filter((x) => !x.tersembunyi);
+    const tapak = foto.filter((x) => x.peringkat !== "LAMAN_WEB").sort((a, b) => String(a.diambil_pada).localeCompare(String(b.diambil_pada)) || String(a.uploaded_at).localeCompare(String(b.uploaded_at)));
+    const kunci = (l) => l.map((x) => x.foto_id).sort().join();
+    if (kekal && GSB.id === id && GSB.gambar.length && kunci(GSB.gambar) === kunci(tapak)) return foto;
+    GSB.id = id; GSB.gambar = []; GSB.web = null;
+    for (let i = 0; i < tapak.length; i++) {
+      status("Memuatkan gambar " + (i + 1) + " / " + tapak.length + "…");
+      const g = await LIVE.api("foto.get", { foto_id: tapak[i].foto_id });
+      if (!/^image\/(jpeg|png|webp)$/.test(g.mime) || !/^[A-Za-z0-9+/=]+$/.test(g.data)) continue;
+      GSB.gambar.push({ foto_id: tapak[i].foto_id, img: await gsbImej(g.mime === "image/png" ? "image/png" : "image/jpeg", g.data), pilih: true, potong: 0, zum: {}, tarikh: tapak[i].diambil_pada });
+    }
+    return foto;
+  }
   /** Muat gambar penuh dan imej laman web fail, kemudian papar pratonton. */
   async function gsbSedia(id) {
     const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
@@ -1614,16 +1658,7 @@
     const status = (t) => { const el = document.getElementById("gsb-status"); if (el) el.textContent = t; };
     try {
       await muatSkrip("pptx-sce.js");
-      const imej = (mime, data) => new Promise((ok, gagal) => { const im = new Image(); im.onload = () => ok({ src: im.src, w: im.naturalWidth, h: im.naturalHeight, ext: /png/.test(mime) ? "png" : "jpeg", b64: data }); im.onerror = () => gagal(new Error("Imej tidak dapat dibaca.")); im.src = "data:" + mime + ";base64," + data; });
-      const foto = (await LIVE.api("foto.list", { order_id: id })).foto.filter((x) => !x.tersembunyi);
-      const tapak = foto.filter((x) => x.peringkat !== "LAMAN_WEB").sort((a, b) => String(a.diambil_pada).localeCompare(String(b.diambil_pada)) || String(a.uploaded_at).localeCompare(String(b.uploaded_at)));
-      GSB.id = id; GSB.gambar = []; GSB.web = null;
-      for (let i = 0; i < tapak.length; i++) {
-        status("Memuatkan gambar " + (i + 1) + " / " + tapak.length + "…");
-        const g = await LIVE.api("foto.get", { foto_id: tapak[i].foto_id });
-        if (!/^image\/(jpeg|png|webp)$/.test(g.mime) || !/^[A-Za-z0-9+/=]+$/.test(g.data)) continue;
-        GSB.gambar.push({ img: await imej(g.mime === "image/png" ? "image/png" : "image/jpeg", g.data), pilih: true, potong: 0, zum: {}, tarikh: tapak[i].diambil_pada });
-      }
+      const imej = gsbImej, foto = await gsbMuatFoto(id, status);
       status("Memuatkan laman web DBKL…");
       const docs = (await LIVE.api("docs.list")).dokumen || [];
       const web = docs.filter((d) => d.rujukan_jenis === "PROJEK" && d.rujukan === sbRef(o) && d.kategori === "Signboard Laman Web" && d.jenis === "PDF" && !d.tersembunyi)
@@ -1760,6 +1795,97 @@
     if (!area) { area = document.createElement("div"); area.id = "print-area"; document.body.appendChild(area); }
     area.innerHTML = '<div class="gsb">' + hal.map((h) => gsbHalHtml(h)).join("") + "</div>";
     A["gj-print"]();
+  }
+
+  /* ========== Laporan Penuh Signboard (gabung PDF), 16/12/2026 ========== */
+  /* Susunan ikut arahan pemilik; muka pembahagi ikut contoh LAPORAN PENUH KAEDAH 3A. Dijana dalam pelayar (laporan-penuh.js + pdf-lib). */
+  const LP_SUSUN = (o) => { const K = o.kaedah === "3B" ? "3B" : "3A"; return [
+    ["SURAT HANTAR LAPORAN", [["Surat Submit Laporan", "Surat Submit Laporan + Acknowledgement"]]],
+    ["GAMBAR PEMASANGAN & LAMAN WEB", [["Gambar Tapak", "GAMBAR"], ["Gambar Laman Web", "WEB"]]],
+    ["IKLAN SURAT KHABAR", K === "3B" ? [] : [["Iklan Akhbar Softcopy (3 hari)", "Iklan Akhbar Softcopy"]]],
+    ["SURAT JAWAPAN KAEDAH " + K, [["Surat Jawapan Kaedah 3 DBKL", "Surat Jawapan Kaedah 3 DBKL"]]],
+    ["SURAT HANTAR DERAF", [["Surat Submit Deraf", "Surat Submit Deraf + Acknowledgement"]]],
+    ["SURAT ARAHAN KAEDAH " + K, [["Surat Arahan Kaedah 3 DBKL", "Surat Arahan Kaedah 3 DBKL"]]],
+    ["DERAF", [["Deraf", "Deraf"], ["Signboard Tapak Cadangan DBKL", "Signboard Tapak Cadangan DBKL"], ["Signboard Laman Web DBKL", "Signboard Laman Web"]]]
+  ].filter((x) => x[1].length); };
+  const lpNama = (o) => ("LAPORAN PENUH KAEDAH " + (o.kaedah === "3B" ? "3B" : "3A") + " " + gsbTetuan(o)).replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim();
+  const LP = { url: "", nama: "" };
+  async function lpMula(id) {
+    const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
+    const tajuk = "Laporan Penuh · " + gsbTetuan(o);
+    openInfo({ title: tajuk, body: '<p class="muted" role="status">Memuatkan senarai dokumen…</p>' });
+    let docs;
+    try { docs = ((await LIVE.api("docs.list")).dokumen || []).filter((d) => d.rujukan_jenis === "PROJEK" && d.rujukan === sbRef(o) && !d.tersembunyi).sort(sbSusunDok); }
+    catch (e) { openInfo({ title: tajuk, body: note(e.message) }); return; }
+    const pdf = (kat) => docs.filter((d) => d.kategori === kat && d.jenis === "PDF"), nG = o.lengkap ? o.lengkap.gambar : 0;
+    let no = 0, kurang = 0;
+    const cek = (nilai, label, kecil) => '<label class="check-row"><input type="checkbox" data-lp="' + esc(nilai) + '" checked> <span>' + esc(label) + (kecil ? ' <span class="muted small">' + esc(kecil) + "</span>" : "") + "</span></label>";
+    const senarai = LP_SUSUN(o).map(([, isi], bi) => isi.map(([nama, kat], ii) => {
+      no++;
+      const web = kat === "WEB" ? pdf("Signboard Laman Web").slice(-1) : [], ada = kat === "GAMBAR" ? nG > 0 : kat === "WEB" ? web.length > 0 || (o.lengkap || {}).lamanWeb > 0 : pdf(kat).length > 0;
+      const paut = docs.filter((d) => d.kategori === kat && d.jenis !== "PDF").length;
+      if (!ada) kurang++;
+      return "<li>" + sbIkon(ada) + '<div class="sb-bahan"><b>' + no + ". <span>" + esc(nama) + "</span></b>" +
+        (!ada ? '<div class="small muted">Belum ada, akan dilangkau</div>' : kat === "GAMBAR" ? cek(bi + "|" + ii + "|GAMBAR", "Gambar tapak", nG + " gambar") : kat === "WEB" ? cek(bi + "|" + ii + "|WEB", web.length ? web[0].tajuk : "Screenshot laman web") :
+          pdf(kat).map((d) => cek(bi + "|" + ii + "|" + d.doc_id, d.tajuk, dkSaiz(d.saiz_bait))).join("")) +
+        (paut ? '<div class="small muted">' + paut + " pautan tidak boleh digabung. Muat naik sebagai PDF.</div>" : "") + "</div></li>";
+    }).join("")).join("");
+    openInfo({ title: tajuk, body: (kurang ? note(kurang + " bahagian belum ada fail. Laporan masih boleh dijana; bahagian itu dilangkau.") : "") +
+      '<p class="small muted">Buang tanda pada fail yang tidak mahu dimasukkan. Gambar tapak ikut susunan dan zoom terakhir dalam Jana Gambar.</p><ul class="sb-senarai" id="lp-senarai">' + senarai + "</ul>" +
+      '<label class="check-row" style="margin-top:12px"><input type="checkbox" id="lp-bahagi" checked> Masukkan muka pembahagi (contoh: SURAT HANTAR LAPORAN)</label><p class="small" role="status" id="lp-status"></p>',
+      actions: btn("Kembali ke fail", "live-order", "", ' data-id="' + esc(id) + '"') + " " + btn("Jana Laporan PDF", "lp-jana", "primary", ' data-id="' + esc(id) + '"') + " " });
+    modal.classList.add("modal-lp"); setTimeout(() => modal.addEventListener("close", () => modal.classList.remove("modal-lp"), { once: true }), 0);
+    LP.docs = docs; LP.oid = id;
+  }
+  async function lpJana(id) {
+    const o = (LD.order || []).find((x) => x.id === id), kotak = document.getElementById("lp-senarai"); if (!o || !kotak || LP.oid !== id) return;
+    const pilih = [...kotak.querySelectorAll("[data-lp]:checked")].map((c) => c.dataset.lp.split("|")), bahagi = document.getElementById("lp-bahagi").checked;
+    const st = document.getElementById("lp-status"), status = (t) => { st.textContent = t; }, butang = modal.querySelector('[data-action="lp-jana"]');
+    if (!pilih.length) { status("Pilih sekurang-kurangnya satu fail."); return; }
+    butang.disabled = true;
+    try {
+      status("Menyediakan penjana PDF…");
+      await muatSkrip("pptx-sce.js"); await muatSkrip("pdf-lib.min.js"); await muatSkrip("laporan-penuh.js");
+      const simpan = new Map(), gagal = [], perluPdf = new Set(pilih.map((p) => p[2]).filter((x) => /^DOK-/.test(x)));
+      const web = LP.docs.filter((d) => d.kategori === "Signboard Laman Web" && d.jenis === "PDF").slice(-1)[0], mahuWeb = pilih.some((p) => p[2] === "WEB");
+      if (mahuWeb && web) perluPdf.add(web.doc_id);
+      let i = 0;
+      for (const doc of perluPdf) {
+        status("Memuatkan PDF " + (++i) + " / " + perluPdf.size + "…");
+        const d = LP.docs.find((x) => x.doc_id === doc);
+        for (let cuba = 0; cuba < 2 && !simpan.has(doc); cuba++) {
+          try { const f = await LIVE.api("docs.file", { doc_id: doc }); if (!/^[A-Za-z0-9+/=]+$/.test(f.data)) throw new Error("data tidak sah"); simpan.set(doc, Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))); }
+          catch (e) { if (cuba) gagal.push({ nama: d ? d.tajuk : doc, sebab: e.message }); else await new Promise((r) => setTimeout(r, 1500)); }
+        }
+        if (!st.isConnected) return; // tetingkap ditutup: berhenti
+      }
+      let foto = [];
+      if (pilih.some((p) => p[2] === "GAMBAR") || (mahuWeb && !web)) foto = await gsbMuatFoto(id, status, true);
+      const item = async (kod) => {
+        if (kod === "GAMBAR") return gsbHalaman().filter((h) => h.jenis !== "WEB").map((h) => ({ jenis: "GAMBAR", hal: h }));
+        if (kod === "WEB" && !web) { const ss = foto.filter((x) => x.peringkat === "LAMAN_WEB").pop(); if (!ss) return []; const g = await LIVE.api("foto.get", { foto_id: ss.foto_id }); return [{ jenis: "WEB_IMEJ", img: await gsbImej(g.mime === "image/png" ? "image/png" : "image/jpeg", g.data) }]; }
+        const doc = kod === "WEB" ? web.doc_id : kod, d = LP.docs.find((x) => x.doc_id === doc);
+        return simpan.has(doc) ? [{ jenis: kod === "WEB" ? "WEB" : "PDF", bait: simpan.get(doc), nama: d ? d.tajuk : doc }] : [];
+      };
+      const bahagian = [];
+      for (const [bi, [teks]] of LP_SUSUN(o).entries()) { const b = { pembahagi: teks, item: [] }; for (const p of pilih) if (+p[0] === bi) b.item.push(...await item(p[2])); bahagian.push(b); }
+      if (!st.isConnected) return;
+      status("Menggabungkan PDF…"); await new Promise((r) => setTimeout(r, 30));
+      const h = await SCE_LAPORAN.bina(bahagian, { tajuk: lpNama(o), pembahagi: bahagi });
+      if (!st.isConnected) return;
+      gagal.push(...h.gagal);
+      if (!h.bait) { status("Tiada halaman dapat dijana. " + gagal.map((g) => g.nama + ": " + g.sebab).join("; ")); butang.disabled = false; return; }
+      const blob = new Blob([h.bait], { type: "application/pdf" }), url = URL.createObjectURL(blob);
+      openInfo({ title: "Laporan Penuh · " + h.halaman + " halaman · " + dkSaiz(blob.size), body: (gagal.length ? '<div class="lp-gagal" role="alert"><b>Laporan ini tidak lengkap. Fail berikut tidak dapat dimasukkan:</b><ul>' + gagal.map((g) => "<li>" + esc(g.nama) + ": " + esc(g.sebab) + "</li>").join("") + "</ul></div>" : "") +
+        '<div class="dk-bingkai"><iframe title="Laporan Penuh" src="' + url + '"></iframe></div><p class="small muted">Nama fail: ' + esc(lpNama(o)) + ".pdf</p>",
+        actions: btn("Kembali", "sb-penuh", "", ' data-id="' + esc(id) + '"') + " " + btn("Muat turun PDF", "lp-turun", "primary") + " " });
+      LP.url = url; LP.nama = lpNama(o) + ".pdf";
+      modal.classList.add("modal-slip"); setTimeout(() => modal.addEventListener("close", () => { modal.classList.remove("modal-slip"); setTimeout(() => URL.revokeObjectURL(url), 3000); if (LP.url === url) LP.url = ""; }, { once: true }), 0);
+    } catch (e) { if (st.isConnected) { status(e.message || "Gagal menjana laporan."); butang.disabled = false; } else toast(e.message || "Gagal menjana laporan."); }
+  }
+  function lpTurun() {
+    if (!LP.url) return;
+    const a = document.createElement("a"); a.href = LP.url; a.download = LP.nama; document.body.appendChild(a); a.click(); a.remove();
   }
 
   /* ========== Gambar signboard (sejarah per order) ========== */
@@ -2425,7 +2551,8 @@
   /* Mod LIVE: docs.list / docs.save / docs.hide (tab DOKUMEN, SCE-DEV-TASKS).
    * Tanpa login (?demo=1): PRATONTON sahaja, rekod dalam memori tab ini, tiada apa disimpan. */
   const DK = { list: null, kategori: null, bolehTambah: false, bolehPaparSemula: false, err: null, busy: false };
-  const DK_KAT = ["Surat Jemputan", "Surat", "Laporan", "Quotation / Invois", "Signboard Laman Web", "Keratan Akhbar"]; // 24/11/2026: Lukisan, Gambar, Kontrak, Lain-lain dibuang; 25/11/2026: 2 kategori Fail Signboard
+  const DK_KAT = ["Surat Jemputan", "Surat", "Laporan", "Quotation / Invois", "Signboard Laman Web", "Keratan Akhbar",
+    "Surat Arahan Kaedah 3 DBKL", "Surat Submit Deraf + Acknowledgement", "Deraf", "Signboard Tapak Cadangan DBKL", "Surat Jawapan Kaedah 3 DBKL", "Surat Submit Laporan + Acknowledgement", "Iklan Akhbar Softcopy"]; // 16/12/2026: 7 bahan Fail Signboard. 24/11/2026: Lukisan, Gambar, Kontrak, Lain-lain dibuang; 25/11/2026: 2 kategori Fail Signboard
   const dkKat = () => (DK.kategori || DK_KAT).filter((k) => DK_KAT.includes(k));
   const DK_MAKS_PDF = 5 * 1024 * 1024;
   const dkCaraLalai = (kat) => (kat === "Laporan" ? "PAUTAN" : "PDF"); // Keputusan pemilik: Laporan guna pautan Canva; surat jemputan dll. PDF
@@ -2513,7 +2640,7 @@
       { name: "kategori", label: "Kategori", type: "select", required: true, options: [["", "Pilih kategori…"]].concat(dkKat(), ada && !DK_KAT.includes(d.kategori) ? [d.kategori] : []), value: ada ? d.kategori : katPra || "" },
       { name: "tajuk", label: "Tajuk dokumen", required: true, maxlength: 150, value: ada ? d.tajuk : "" },
       { name: "cara", label: "Cara simpan", type: "select", full: true, options: [["PDF", "Muat naik fail PDF (maks 5 MB)"], ["PAUTAN", "Pautan Canva / Google Drive"]], value: ada ? (d.jenis === "PDF" ? "PDF" : "PAUTAN") : katPra ? dkCaraLalai(katPra) : "PDF" },
-      { name: "fail", label: ada && d.jenis === "PDF" ? "Fail PDF (pilih hanya jika mahu ganti)" : "Fail PDF", type: "file", full: true, help: ada && d.nama_fail ? "Fail semasa: " + d.nama_fail : "Contoh: surat jemputan yang telah ditandatangani." },
+      { name: "fail", label: ada && d.jenis === "PDF" ? "Fail PDF (pilih hanya jika mahu ganti)" : "Fail PDF", type: "file", full: true, help: ada && d.nama_fail ? "Fail semasa: " + d.nama_fail : ada ? "" : "Boleh pilih beberapa PDF sekali gus. Maks 5 MB setiap satu." },
       { name: "url", label: "Pautan", type: "url", full: true, maxlength: 1000, value: ada ? d.url : "", help: dkPetunjuk(ada ? d.url : "") },
       { name: "rujukan_jenis", label: "Dipaut kepada", type: "select", options: Object.entries(DK_RUJ), value: refProjek ? "PROJEK" : ada ? d.rujukan_jenis : "UMUM" },
       { name: "rujukan", label: "Projek / rujukan", maxlength: 250, value: pjPra ? pjLabel(pjPra) : ada ? d.rujukan : "", help: "Untuk Projek: cari dan klik projek. Untuk pilihan lain: taip rujukan." },
@@ -2529,18 +2656,33 @@
         if (isi.rujukan_jenis === "PROJEK") { isi.rujukan = pjRefDariTeks(isi.rujukan) || (ada && d.rujukan_jenis === "PROJEK" && isi.rujukan === d.rujukan ? d.rujukan : ""); if (!isi.rujukan) { toast("Pilih projek dari senarai."); return; } }
         const p = cara === "PAUTAN" ? dkKenal(isi.url) : { jenis: "PDF" };
         if (!p) { toast("Pautan tidak sah. Mesti bermula dengan https://."); return; }
-        const fail = cara === "PDF" && v.fail && v.fail.size ? v.fail : null;
+        // 16/12/2026: dokumen baharu boleh terima beberapa PDF sekali (setiap satu menjadi rekod sendiri)
+        const semuaFail = cara === "PDF" && failEl ? [...failEl.files].filter((x) => x.size) : [], fail = semuaFail[0] || null;
         if (cara === "PDF" && !fail && !(ada && d.jenis === "PDF")) { toast("Sila pilih fail PDF."); return; }
-        if (fail && fail.type !== "application/pdf" && !/\.pdf$/i.test(fail.name)) { toast("Fail mesti PDF."); return; }
-        if (fail && fail.size > DK_MAKS_PDF) { toast("Fail terlalu besar (" + dkSaiz(fail.size) + "). Maks 5 MB."); return; }
+        const bukan = semuaFail.find((x) => x.type !== "application/pdf" && !/\.pdf$/i.test(x.name)), besar = semuaFail.find((x) => x.size > DK_MAKS_PDF);
+        if (bukan) { toast("Fail mesti PDF: " + bukan.name); return; }
+        if (besar) { toast("Fail terlalu besar (" + dkSaiz(besar.size) + "): " + besar.name + ". Maks 5 MB setiap satu."); return; }
         if (isi.rujukan_jenis !== "UMUM" && !isi.rujukan) { toast("Sila isi rujukan, atau pilih Umum."); return; }
         let bait = null;
-        if (fail) {
-          bait = new Uint8Array(await fail.arrayBuffer());
-          if (String.fromCharCode.apply(null, bait.slice(0, 5)) !== "%PDF-") { toast("Kandungan fail bukan PDF."); return; }
-          let bin = ""; for (let i = 0; i < bait.length; i += 32768) bin += String.fromCharCode.apply(null, bait.subarray(i, i + 32768));
-          Object.assign(isi, { data: btoa(bin), mime: "application/pdf", nama_fail: fail.name });
+        const bacaPdf = async (x) => {
+          const u8 = new Uint8Array(await x.arrayBuffer());
+          if (String.fromCharCode.apply(null, u8.slice(0, 5)) !== "%PDF-") throw new Error("Kandungan fail bukan PDF: " + x.name);
+          let bin = ""; for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+          bait = u8; return { data: btoa(bin), mime: "application/pdf", nama_fail: x.name };
+        };
+        if (semuaFail.length > 1 && !dkDemo()) {
+          let siap = 0;
+          for (let i = 0; i < semuaFail.length; i++) {
+            toast("Memuat naik PDF " + (i + 1) + " / " + semuaFail.length + "…");
+            const no = " (" + (i + 1) + ")";
+            try { await LIVE.api("docs.save", Object.assign({}, isi, await bacaPdf(semuaFail[i]), { tajuk: isi.tajuk.slice(0, 150 - no.length) + no })); siap++; } catch (e) { toast(semuaFail[i].name + ": " + e.message); }
+          }
+          toast(siap + " daripada " + semuaFail.length + " PDF disimpan.");
+          dkReload();
+          if (typeof selepas === "function") selepas(); else if (LD.order) sbSegar();
+          return;
         }
+        if (fail) { try { Object.assign(isi, await bacaPdf(fail)); } catch (e) { toast(e.message); return; } }
         if (dkDemo()) {
           const kini = new Date().toISOString(), tambahan = { jenis: p.jenis, updated_at: kini };
           if (fail) Object.assign(tambahan, { _blob: URL.createObjectURL(new Blob([bait], { type: "application/pdf" })), nama_fail: fail.name, saiz_bait: fail.size });
@@ -2557,7 +2699,7 @@
     const u = modal.querySelector("[name=url]"), help = u && u.closest(".field").querySelector(".field-help");
     if (u && help) u.addEventListener("input", () => { help.textContent = dkPetunjuk(u.value); });
     const caraEl = modal.querySelector("[name=cara]"), failEl = modal.querySelector("[name=fail]"), katEl = modal.querySelector("[name=kategori]");
-    if (failEl) failEl.setAttribute("accept", "application/pdf,.pdf");
+    if (failEl) { failEl.setAttribute("accept", "application/pdf,.pdf"); failEl.multiple = !ada; }
     const kemasCara = () => {
       const pdf = caraEl.value === "PDF";
       failEl.closest(".field").hidden = !pdf; u.closest(".field").hidden = pdf; u.required = !pdf;
@@ -4129,6 +4271,30 @@
     modal.innerHTML = modalHead(cfg.title) + '<div class="modal-body">' + cfg.body + '</div><div class="modal-foot">' + (cfg.actions || "") + '<button type="button" class="btn" data-action="close-modal">Tutup</button></div>';
     modal.showModal();
   }
+  /* 16/12/2026 (pemilik): semua medan fail dalam borang menerima seret dan lepas. Semakan jenis / saiz sedia ada tidak berubah. */
+  const adaFail = (ev) => !!ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes("Files");
+  function isiFail(inp, senarai) {
+    if (!inp || !senarai.length) return;
+    const terima = (inp.accept || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+    const sah = senarai.filter((g) => !terima.length || terima.some((t) => (t[0] === "." ? g.name.toLowerCase().endsWith(t) : t.endsWith("/*") ? g.type.indexOf(t.slice(0, -1)) === 0 || (t === "image/*" && /\.hei[cf]$/i.test(g.name)) : g.type === t)));
+    if (sah.length < senarai.length) toast(sah.length ? "Fail yang bukan jenis dibenarkan tidak dimasukkan." : "Jenis fail ini tidak diterima di sini.");
+    if (!sah.length) return;
+    if (!inp.multiple && sah.length > 1) toast("Satu fail sahaja di sini. Fail pertama digunakan.");
+    const dt = new DataTransfer(); (inp.multiple ? sah : sah.slice(0, 1)).forEach((g) => dt.items.add(g));
+    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function dropSedia(inp) {
+    const z = document.createElement("div"); z.className = "drop-fail";
+    inp.replaceWith(z); z.appendChild(inp);
+    const petua = document.createElement("span"); petua.className = "drop-petua small"; petua.textContent = "atau seret dan lepaskan fail di sini"; z.appendChild(petua);
+    const nama = document.createElement("ul"); nama.className = "drop-nama small"; nama.setAttribute("data-no-tr", ""); nama.hidden = true; z.appendChild(nama);
+    inp.addEventListener("change", () => { const l = [...inp.files]; nama.hidden = l.length < 2; nama.innerHTML = l.length < 2 ? "" : l.map((g) => "<li>" + esc(g.name) + "</li>").join(""); });
+    z.addEventListener("dragover", (ev) => { if (!adaFail(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; z.classList.add("lepas"); });
+    z.addEventListener("dragleave", (ev) => { if (!z.contains(ev.relatedTarget)) z.classList.remove("lepas"); });
+    z.addEventListener("drop", (ev) => { if (!adaFail(ev)) return; ev.preventDefault(); z.classList.remove("lepas"); isiFail(inp, [...ev.dataTransfer.files]); });
+  }
+  // Fail yang terlepas di luar kotak tidak boleh membuka fail itu dan menutup SCE CENTRAL.
+  ["dragover", "drop"].forEach((n) => document.addEventListener(n, (ev) => { if (adaFail(ev) && !ev.defaultPrevented) { ev.preventDefault(); ev.dataTransfer.dropEffect = "none"; } }));
   function openForm(cfg) {
     closeModal();
     const dariButang = klikHalaman;
@@ -4145,6 +4311,7 @@
     }).join("");
     modal.innerHTML = "<form novalidate>" + modalHead(cfg.title) + '<div class="modal-body">' + (cfg.intro || "") + (cfg.live ? note(cfg.liveNota || "Disimpan dalam SCE CENTRAL dan direkod dalam audit.") : note("Data contoh. Rekod disimpan dalam sesi tab ini sahaja.")) + '<div class="form-grid">' + fields + '</div></div><div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Batal</button><button type="submit" class="btn primary">' + esc(cfg.submit || "Simpan") + "</button></div></form>";
     const form = modal.querySelector("form");
+    form.querySelectorAll('input[type="file"]').forEach(dropSedia);
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
       if (!validate(form)) return;
@@ -4266,6 +4433,9 @@
     "sb-padam"(el) { sbPadam(el.dataset.id); },
     "sb-dok"(el) { sbDokTambah(el.dataset.id, el.dataset.kat); },
     "sb-laporan"(el) { gsbMula(el.dataset.id); },
+    "sb-penuh"(el) { return lpMula(el.dataset.id); },
+    "lp-jana"(el) { return lpJana(el.dataset.id); },
+    "lp-turun"() { lpTurun(); },
     "gsb-mula"() { gsbMula(""); },
     "gsb-pptx"() { gsbPptx(); },
     "gsb-cetak"() { gsbCetak(); },

@@ -1205,3 +1205,20 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
   .gsb-grid { grid-template-columns: 1fr; }
   .gsb-kiri, .gsb-grid .gsb-pratonton { position: static; max-height: none; }
 }
+
+/* Fail Signboard: senarai semak bahan, seret dan lepas fail, Laporan Penuh (16/12/2026) */
+.sb-ringkas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.sb-belum { max-width: 320px; white-space: normal; }
+.sb-senarai { list-style: none; margin: 8px 0 0; padding: 0; }
+.sb-senarai > li { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start; padding: 10px 6px; border-bottom: 1px solid var(--border); }
+.sb-senarai > li[hidden] { display: none; }
+.sb-senarai > li:last-child { border-bottom: 0; }
+.sb-senarai > li.lepas, .drop-fail.lepas { outline: 2px dashed var(--teal); outline-offset: 1px; background: var(--row-hover); }
+.sb-bahan { min-width: 0; font-size: var(--fs-label); } .sb-bahan b { font-weight: 600; }
+.sb-fail .text-link, .sb-bahan .check-row { overflow-wrap: anywhere; text-align: left; }
+.drop-fail { display: grid; gap: 6px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: var(--r-sm); }
+.drop-petua { color: var(--text-2); }
+.drop-nama { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.modal.modal-lp { width: min(720px, 96vw); }
+.lp-gagal { margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--bad); border-radius: var(--r-sm); background: var(--bad-tint); color: var(--bad); }
+.lp-gagal ul { margin: 6px 0 0; padding-left: 18px; }
