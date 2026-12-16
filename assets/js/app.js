@@ -4431,7 +4431,7 @@
   function plButiran(id) {
     const a = plAktiviti(id); if (!a) return;
     const pj = a.project_id ? pjCari(a.project_id) : null, boleh = a.statusBoleh || [];
-    openInfo({ title: a.tajuk, actions: a.bolehSunting ? btn("Sunting", "pl-sunting", "", ' data-id="' + esc(id) + '"') + " " : "",
+    openInfo({ title: a.tajuk, actions: a.bolehSunting ? '<button type="button" class="btn btn-bahaya" data-action="pl-buang" data-id="' + esc(id) + '">' + icon("trash") + " <span>Buang</span></button> " + btn("Sunting", "pl-sunting", "", ' data-id="' + esc(id) + '"') + " " : "",
       body: detailList([["Status", plBadge(PL_STATUS[a.status] || [a.status, "neutral"])], ["Kategori", plKat(PL_KAT[a.kategori] ? a.kategori : "LAIN")],
         ["Tarikh", '<span class="tnum">' + esc(plJulat(a.tarikh_mula, a.tarikh_akhir)) + "</span>"], ["Masa", a.masa_mula ? '<span class="tnum">' + esc(a.masa_mula + (a.masa_tamat ? " – " + a.masa_tamat : "")) + "</span>" : "Sepanjang hari"],
         ["Orang bertanggungjawab", esc(namaPapar(a.nama.penerima))], ["Lokasi", esc(a.lokasi || "—")],
@@ -4439,6 +4439,14 @@
         ["Keterangan", a.keterangan ? esc(a.keterangan).replace(/\n/g, "<br>") : "—"], ["ID", '<span class="tnum small" id="pl-butiran-id">' + esc(id) + "</span>"]]) +
         ((a.hadir || []).length ? '<p class="sub-head" style="margin-top:16px"><span>Orang hadir</span> (' + a.hadir.length + ')</p><ul class="pl-hadir-papar">' + a.hadir.map((x) => "<li><b data-no-tr>" + esc(x.nama) + "</b>" + (x.elaun ? '<span data-no-tr>' + esc(x.elaun) + "</span>" : '<span class="muted">Tiada catatan elaun</span>') + "</li>").join("") + "</ul>" : "") +
         (boleh.length ? '<p class="sub-head" style="margin-top:16px">Tukar status</p><div class="pl-pilih-status" role="group" aria-label="Tukar status">' + boleh.map((s) => '<button type="button" class="pl-s-btn pl-s-' + s + '" data-action="pl-status" data-id="' + esc(id) + '" data-b="' + s + '" aria-pressed="' + (s === a.status) + '"><i aria-hidden="true"></i><span>' + esc(PL_STATUS[s][0]) + "</span></button>").join("") + "</div>" : "") });
+  }
+  /** Buang aktiviti yang tidak akan berlangsung: hilang daripada semua paparan Planner (rekod kekal dalam audit). */
+  async function plBuang(id) {
+    const a = plAktiviti(id); if (!a) return;
+    if (!window.confirm("Buang aktiviti ini?\n\n" + a.tajuk + "\n" + plJulat(a.tarikh_mula, a.tarikh_akhir) + "\n\nAktiviti akan hilang daripada Planner untuk semua orang. Tindakan ini tidak boleh dibatalkan.")) return;
+    try { await LIVE.api("planner.buang", { aktiviti_id: id, version: a.version }); LD.planner.aktiviti = LD.planner.aktiviti.filter((x) => x.aktiviti_id !== id); closeModal(); toast("Aktiviti dibuang."); }
+    catch (e) { toast(e.message); if (["KONFLIK", "TIDAK_DIJUMPAI"].includes(e.code)) { closeModal(); plMuatSemula(); } }
+    refresh();
   }
   async function plTukarStatus(id, status) {
     const a = plAktiviti(id); if (!a || a.status === status) return;
@@ -4778,6 +4786,7 @@
     "pl-buka"(el) { return plBuka(el.dataset.id); },
     "pl-baru"(el) { plBorang(el.dataset.b ? { tarikh_mula: el.dataset.b } : null); },
     "pl-sunting"(el) { plBorang(plAktiviti(el.dataset.id)); },
+    "pl-buang"(el) { return plBuang(el.dataset.id); },
     "pl-status"(el) { return plTukarStatus(el.dataset.id, el.dataset.b); },
     "live-detail"(el) { openLiveDetail(el.dataset.kunci); },
     "live-order"(el) { openLiveOrder(el.dataset.id); },

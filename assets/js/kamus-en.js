@@ -158,6 +158,7 @@ window.SCE_KAMUS_EN = {
   "Tiada catatan elaun": "No allowance remark",
   "Isi nama untuk setiap orang hadir.": "Fill in a name for every attendee.",
   "Fail PDF Bahasa Melayu": "PDF File, Malay", "Fail PDF Bahasa Inggeris": "PDF File, English", "Fail PDF Bahasa Cina": "PDF File, Chinese", "Lepaskan PDF ke ruang bahasa yang betul dalam borang ini.": "Drop the PDF into the correct language space in this form.",
+  "Aktiviti dibuang.": "Activity removed.",
   /* Planner */
   "Dis": "Dec", "Mac": "Mar", "Mei": "May", "Ogo": "Aug", "Okt": "Oct",
   "Jadual, tugasan dan projek SCE di satu tempat.": "SCE schedules, tasks and projects in one place.",
