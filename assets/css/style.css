@@ -1216,6 +1216,12 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
 .sb-senarai > li.lepas, .drop-fail.lepas { outline: 2px dashed var(--teal); outline-offset: 1px; background: var(--row-hover); }
 .sb-bahan { min-width: 0; font-size: var(--fs-label); } .sb-bahan b { font-weight: 600; }
 .sb-fail .text-link, .sb-bahan .check-row { overflow-wrap: anywhere; text-align: left; }
+.sb-dok-baris { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; }
+.sb-dok-baris > div { min-width: 0; }
+.sb-dok-cek { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--teal-solid); }
+.sb-pilih { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.sb-pilih:not(:has(> :not([hidden]))) { display: none; }
+.sb-pilih [hidden] { display: none; }
 .drop-fail { display: grid; gap: 6px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: var(--r-sm); }
 .drop-petua { color: var(--text-2); }
 .drop-nama { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
@@ -1376,3 +1382,4 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
   .pl-tl-kepala small { display: none; }
   .pl-tab { padding: var(--s2) 10px; font-size: var(--fs-label); }
 }
+.sb-pilih .danger { border-color: var(--bad); color: var(--bad); }

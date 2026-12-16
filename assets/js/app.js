@@ -1543,9 +1543,37 @@
     tempat.forEach((t) => {
       const milik = docs.filter((d) => (t.dataset.kat === "*" ? !dikenali.includes(d.kategori) : d.kategori === t.dataset.kat));
       if (t.dataset.kat === "*") t.closest("li").hidden = !milik.length;
-      t.innerHTML = milik.length ? milik.map((d) => '<div><button type="button" class="text-link" data-action="dk-lihat" data-id="' + esc(d.doc_id) + '">' + esc(d.tajuk) + "</button> <span>" + (t.dataset.kat === "*" ? esc(d.kategori) + " · " : "") + (d.jenis === "PDF" && d.saiz_bait ? esc(dkSaiz(d.saiz_bait)) : "Pautan") + " · " + esc(namaPapar(d.oleh || "")) + " · " + esc(dkTarikh(d.updated_at || d.created_at)) + "</span></div>").join("")
+      t.innerHTML = milik.length ? milik.map((d) => '<div class="sb-dok-baris">' + (d.bolehUbah ? '<input type="checkbox" class="sb-dok-cek" value="' + esc(d.doc_id) + '"' + (sbSalinan(milik).includes(d.doc_id) ? " data-salinan" : "") + ' aria-label="' + esc("Pilih " + d.tajuk) + '">' : "") + '<div><button type="button" class="text-link" data-action="dk-lihat" data-id="' + esc(d.doc_id) + '">' + esc(d.tajuk) + "</button> <span>" + (t.dataset.kat === "*" ? esc(d.kategori) + " · " : "") + (d.jenis === "PDF" && d.saiz_bait ? esc(dkSaiz(d.saiz_bait)) : "Pautan") + " · " + esc(namaPapar(d.oleh || "")) + " · " + esc(dkTarikh(d.updated_at || d.created_at)) + "</span></div></div>").join("") + sbPilihHtml(milik)
         : t.dataset.kat === "Keratan Akhbar" && document.querySelector("#sb-akhbar-cek:checked") ? "" : "Belum ada PDF";
     });
+  }
+  /** Salinan berulang: tajuk dan saiz (bait) sama. Yang pertama dimuat naik dikekalkan. */
+  function sbSalinan(docs) {
+    const ada = {}, out = [];
+    docs.forEach((d) => { if (d.jenis !== "PDF" || !d.saiz_bait) return; const k = [d.kategori, d.tajuk, d.saiz_bait].join("|"); if (ada[k]) out.push(d.doc_id); else ada[k] = 1; });
+    return out;
+  }
+  /** Bar tindakan di bawah senarai fail: muncul apabila ada fail dipilih, atau ada salinan berulang. */
+  function sbPilihHtml(docs) {
+    const boleh = docs.filter((d) => d.bolehUbah); if (!boleh.length) return "";
+    const n = sbSalinan(docs).filter((id) => boleh.some((d) => d.doc_id === id)).length;
+    return '<div class="sb-pilih">' + (n ? btn("Pilih " + n + " salinan berulang", "sb-dok-salinan", "small") : "") + '<button type="button" class="btn small danger" data-action="sb-dok-buang" hidden></button></div>';
+  }
+  function sbPilihKemas(t) {
+    const n = t.querySelectorAll(".sb-dok-cek:checked").length, b = t.querySelector('[data-action="sb-dok-buang"]');
+    if (b) { b.hidden = !n; b.textContent = "Buang " + n + " fail dipilih"; }
+  }
+  document.addEventListener("change", (ev) => { if (ev.target.matches && ev.target.matches(".sb-dok-cek")) sbPilihKemas(ev.target.closest(".sb-fail")); });
+  /** Buang = docs.hide sedia ada (disorok, direkod dalam audit; SUPER ADMIN boleh papar semula melalui Documents). */
+  async function sbDokBuang(t) {
+    const ul = t.closest("#sb-dok"), ref = ul.dataset.ref, id = ul.dataset.id, pilih = [...t.querySelectorAll(".sb-dok-cek:checked")].map((x) => (DK.list || []).find((d) => d.doc_id === x.value)).filter(Boolean);
+    if (!pilih.length || !window.confirm("Buang " + pilih.length + " fail ini?\n\n" + pilih.map((d) => "• " + d.tajuk).join("\n") + "\n\nSUPER ADMIN boleh memaparkannya semula melalui Documents.")) return;
+    t.querySelectorAll("input, button").forEach((x) => { x.disabled = true; });
+    let ok = 0, ralat = "";
+    for (const d of pilih) { try { await LIVE.api("docs.hide", { doc_id: d.doc_id, sebab: "Dibuang dari fail signboard " + id, papar: false }); d.tersembunyi = true; ok++; } catch (e) { ralat = e.message || "Ralat."; } }
+    toast(ok === pilih.length ? ok + " fail dibuang." : ok + " daripada " + pilih.length + " fail dibuang. " + ralat);
+    sbDokMuat(ref);
+    if (ok) sbSegar(() => { const o = LD.order.find((x) => x.id === id); if (o && document.querySelector('#sb-dok[data-ref="' + ref + '"]')) sbKemasTanda(o); });
   }
   const sbSusunDok = (a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.doc_id).localeCompare(String(b.doc_id));
   /** Muat naik PDF ke Documents, dipaut ke projek fail ini. Tunggu senarai Program (untuk pemilih projek). */
@@ -4715,6 +4743,8 @@
     "live-order"(el) { openLiveOrder(el.dataset.id); },
     "sb-borang"(el) { sbBorang(el.dataset.id || ""); },
     "sb-padam"(el) { sbPadam(el.dataset.id); },
+    "sb-dok-salinan"(el) { const t = el.closest(".sb-fail"); t.querySelectorAll(".sb-dok-cek").forEach((x) => { x.checked = x.hasAttribute("data-salinan"); }); sbPilihKemas(t); },
+    "sb-dok-buang"(el) { return sbDokBuang(el.closest(".sb-fail")); },
     "sb-dok"(el) { sbDokTambah(el.dataset.id, el.dataset.kat); },
     "sb-laporan"(el) { gsbMula(el.dataset.id); },
     "sb-penuh"(el) { return lpMula(el.dataset.id); },

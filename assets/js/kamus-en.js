@@ -146,6 +146,7 @@ window.SCE_KAMUS_EN = {
   "Buang tanda pada fail yang tidak mahu dimasukkan. Gambar tapak ikut susunan dan zoom terakhir dalam Jana Gambar.": "Untick files you do not want to include. Site photos follow the last order and zoom in Generate Photos.",
   "Masukkan muka pembahagi (contoh: SURAT HANTAR LAPORAN)": "Include divider pages (example: SURAT HANTAR LAPORAN)", "Kembali ke fail": "Back to file", "Jana Laporan PDF": "Generate PDF Report", "Muat turun PDF": "Download PDF",
   "Pilih sekurang-kurangnya satu fail.": "Choose at least one file.", "Menyediakan penjana PDF…": "Preparing the PDF generator…", "Menggabungkan PDF…": "Merging PDFs…", "Laporan ini tidak lengkap. Fail berikut tidak dapat dimasukkan:": "This report is incomplete. These files could not be included:",
+  "SUPER ADMIN boleh memaparkannya semula melalui Documents.": "A SUPER ADMIN can show it again from Documents.",
   /* Planner */
   "Dis": "Dec", "Mac": "Mar", "Mei": "May", "Ogo": "Aug", "Okt": "Oct",
   "Jadual, tugasan dan projek SCE di satu tempat.": "SCE schedules, tasks and projects in one place.",
@@ -382,6 +383,7 @@ window.SCE_KAMUS_EN = {
     [/^Laporan Gambar · (\d+) halaman$/, "Photo Report · $1 pages"], [/^Keratan Akhbar · (\d+) halaman$/, "Newspaper Clippings · $1 pages"],
     [/^Sunting (.+)$/, "Edit $1"], [/^Padam (SGN-.+)\?$/, "Delete $1?"], [/^Tambah Gambar: (.+)$/, "Add Photos: $1"], [/^Fail (SGN-[\d-]+) dicipta\.$/, "File $1 created."],
     [/^Fail (SGN-[\d-]+) dipadam\.$/, "File $1 deleted."], [/^(\d+) gambar dimuat naik\.$/, "$1 photos uploaded."], [/^(\d+) gambar disimpan dalam (.+)\.$/, "$1 photos saved to $2."],
+    [/^Pilih (\d+) salinan berulang$/, "Select $1 duplicates"], [/^Buang (\d+) fail dipilih$/, "Remove $1 selected files"], [/^(\d+) fail dibuang\.$/, "$1 files removed."], [/^(\d+) daripada (\d+) fail dibuang\. (.*)$/, "$1 of $2 files removed. $3"],
     [/^Pemasangan signboard: (.+)$/, "Signboard installation: $1"], [/^Sasaran siap: (.+)$/, "Target completion: $1"], [/^(.+) · (\d+) terbuka$/, "$1 · $2 open"], [/^\+(\d+) lagi$/, "+$1 more"], [/^\+(\d+) lagi dalam Agenda$/, "+$1 more in Agenda"],
     [/^(\d+) hari$/, "$1 days"], [/^(\d+) bulan$/, "$1 months"], [/^(▲ )?Lewat (\d+) hari$/, "$1Overdue $2 days"], [/^(\d+) hari lagi$/, "In $1 days"], [/^(\d+) projek dipapar$/, "$1 projects shown"], [/^(\d+) di luar tempoh ini$/, "$1 outside this period"], [/^(\d+) tiada tarikh$/, "$1 without a date"],
     [/^(Ahad|Isnin|Selasa|Rabu|Khamis|Jumaat|Sabtu), (\d\d\/\d\d\/\d{4}) · (\d+) jadual$/, (t, m, a, b, n) => t(a) + ", " + b + " · " + n + " scheduled"], [/^Dipindahkan ke (.+)\.$/, "Moved to $1."],
