@@ -1457,22 +1457,7 @@
   const katDok = (d) => (/^Keratan Akhbar \(/.test(d.kategori) ? "Keratan Akhbar" : d.kategori);
   const sbBahan = (o) => SB_BAHAN.filter((b) => o.lengkap && o.lengkap[b.k] !== undefined && o.lengkap[b.k] !== null).map((b) => Object.assign({ ada: o.lengkap[b.k] }, b));
   const sbBelum = (o) => sbBahan(o).filter((b) => !b.ada);
-  /** Masih perlu tindakan: bahan belum cukup DAN fail belum ditanda Selesai. */
-  const sbKurang = (o) => o.status !== "SELESAI" && sbBelum(o).length > 0;
-  /** 16/12/2026 (pemilik): fail boleh ditanda Selesai walaupun kelengkapan tidak cukup. Hanya jika backend menyokong (selesaiTanda). */
-  function sbStatusHtml(o) {
-    const k = o.selesaiTanda; if (k === undefined || (!k && o.status === "SELESAI")) return sbBadge(o);
-    const b = (siap, label, cls) => '<button type="button" class="btn small ' + cls + '" data-action="sb-selesai" data-id="' + esc(o.id) + '" data-siap="' + siap + '" aria-label="' + esc(label + " " + o.id) + '">' + (siap ? "✓ " : "") + "<span>" + esc(label) + "</span></button>";
-    return '<span class="sb-st-sel">' + sbBadge(o) + (k ? '<span class="small muted"><span>Ditanda oleh</span> <span data-no-tr>' + esc(namaPapar(k.oleh || "—")) + "</span></span>" + b(0, "Batal selesai", "") : b(1, "Selesai", "sb-btn-selesai")) + "</span>";
-  }
-  async function sbSelesai(id, siap) {
-    const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
-    const belum = sbBelum(o).map((b) => b.nama);
-    if (!window.confirm(siap ? "Tanda fail ini sebagai Selesai?\n\n" + id + " · " + o.tetuan + (belum.length ? "\n\nBelum ada:\n- " + belum.join("\n- ") : "") + "\n\nFail masih boleh dikemas kini, dan tanda ini boleh dibatalkan." : "Batalkan tanda Selesai untuk " + id + " · " + o.tetuan + "?\n\nStatus akan kembali mengikut kelengkapan.")) return;
-    try { await LIVE.api("signboard.selesai", { sb_id: id, siap: siap }); } catch (e) { toast(e.message || "Ralat."); return; }
-    toast(siap ? "Fail ditanda Selesai." : "Tanda Selesai dibatalkan.");
-    sbSegar(() => { const x = LD.order.find((y) => y.id === id), el = document.getElementById("sb-status-fail"); if (x && el && el.dataset.id === id) sbKemasTanda(x); });
-  }
+  const sbKurang = (o) => sbBelum(o).length > 0;
   /** Ringkasan kelengkapan: kiraan + nama bahan yang belum ada. */
   function sbTanda(o, panjang) {
     const semua = sbBahan(o); if (!semua.length) return '<span class="muted small">—</span>';
@@ -1486,8 +1471,9 @@
     return '<ul class="sb-senarai" id="sb-dok" data-id="' + esc(o.id) + '" data-ref="' + esc(sbRef(o)) + '">' + sbBahan(o).filter((b) => b.kat).map((b) =>
       '<li data-sb-kat="' + esc(b.kat) + '"><span data-sb-ikon="' + b.k + '">' + sbIkon(b.ada) + '</span><div class="sb-bahan"><b>' + esc(b.nama) + "</b>" +
       '<div class="sb-fail small muted" data-kat="' + esc(b.kat) + '" role="status">Memuatkan dokumen…</div>' +
-      (b.k === "akhbar" ? '<div id="sb-akhbar">' + sbAkhbarHtml(o) + "</div>" : "") + "</div>" +
-      btn("+ PDF", "sb-dok", "small", ' data-id="' + esc(o.id) + '" data-kat="' + esc(b.kat) + '" aria-label="' + esc("Tambah PDF " + b.nama) + '"') + "</li>").join("") +
+      '<div class="sb-tp" data-sb-tp="' + b.k + '">' + sbTpHtml(o, b) + "</div></div>" +
+      '<div class="sb-btns">' + (b.k === "akhbar" ? btn("Imbas", "imbas-mula", "small", ' data-id="' + esc(o.id) + '" aria-label="Imbas keratan akhbar"') : "") +
+      btn("+ PDF", "sb-dok", "small", ' data-id="' + esc(o.id) + '" data-kat="' + esc(b.kat) + '" aria-label="' + esc("Tambah PDF " + b.nama) + '"') + "</div></li>").join("") +
       '<li class="sb-lain" hidden><span></span><div class="sb-bahan"><b>Dokumen lain</b><div class="sb-fail small muted" data-kat="*"></div></div></li></ul>';
   }
   function sbSenaraiSedia(id) {
@@ -1501,31 +1487,30 @@
   function sbKemasTanda(o) {
     sbBahan(o).forEach((b) => { const x = modal.querySelector('[data-sb-ikon="' + b.k + '"]'); if (x) x.innerHTML = sbIkon(b.ada); });
     const t = modal.querySelector(".sb-ringkas"); if (t) t.outerHTML = sbTanda(o, true);
-    const s = document.getElementById("sb-status-fail"); if (s) s.innerHTML = sbStatusHtml(o);
+    const s = document.getElementById("sb-status-fail"); if (s) s.innerHTML = sbBadge(o);
+    sbBahan(o).forEach((b) => { const x = modal.querySelector('[data-sb-tp="' + b.k + '"]'); if (x) x.innerHTML = sbTpHtml(o, b); });
   }
-  /** 15/12/2026 (pemilik): 3A boleh tanda keratan akhbar selesai tanpa scan / muat naik PDF. Hanya jika backend menyokong (akhbarTanda). */
-  function sbAkhbarHtml(o) {
-    if (o.kaedah === "3B" || o.akhbarTanda === undefined) return "";
-    const k = o.akhbarTanda;
-    return '<label class="check-row"><input type="checkbox" id="sb-akhbar-cek"' + (k ? " checked" : "") + "> Keratan akhbar selesai (tanpa muat naik PDF)</label>" +
-      '<p class="small muted">' + (k ? "Ditanda oleh " + esc(k.oleh || "—") + (k.pada ? " · " + esc(fmtDate(new Date(k.pada).toLocaleDateString("en-CA"))) : "") : "Tanda jika keratan sudah ada tetapi tidak perlu diimbas. Tanda ini melengkapkan bahagian Akhbar sahaja.") + "</p>";
+  /** 17/12/2026 (pemilik): bahan yang tidak perlukan PDF boleh ditanda dan dikira lengkap. Hilang bila PDF dimuat naik. Hanya jika backend menyokong (o.tanda). */
+  function sbTpHtml(o, b) {
+    const k = o.tanda && o.tanda[b.k]; if (!o.tanda || (b.ada && !k)) return "";
+    return '<label class="check-row"><input type="checkbox" class="sb-tp-cek" data-k="' + b.k + '"' + (k ? " checked" : "") + "> <span>" + (b.k === "akhbar" ? "Keratan akhbar selesai (tanpa muat naik PDF)" : "Tidak perlu PDF (kira sebagai lengkap)") + "</span></label>" +
+      (k ? '<p class="small muted"><span>Ditanda oleh</span> <span data-no-tr>' + esc(namaPapar(k.oleh || "—")) + (k.pada ? " · " + esc(dkTarikh(k.pada)) : "") + "</span></p>" : "");
   }
-  function sbAkhbarSedia(id) {
-    const kotak = document.getElementById("sb-akhbar"); if (!kotak) return;
-    kotak.addEventListener("change", (ev) => {
-      const c = ev.target; if (c.id !== "sb-akhbar-cek") return;
-      const siap = c.checked; c.disabled = true; kotak.setAttribute("aria-busy", "true");
-      LIVE.api("signboard.akhbar", { sb_id: id, siap: siap }).then(() => {
-        toast(siap ? "Keratan akhbar ditanda selesai." : "Tanda keratan akhbar dibatalkan.");
+  function sbTpSedia(id) {
+    const ul = document.getElementById("sb-dok"); if (!ul) return;
+    ul.addEventListener("change", (ev) => {
+      const c = ev.target; if (!c.matches(".sb-tp-cek")) return;
+      const siap = c.checked; ul.querySelectorAll(".sb-tp-cek").forEach((x) => { x.disabled = true; });
+      LIVE.api("signboard.tanda", { sb_id: id, bahan: c.dataset.k, siap: siap }).then(() => {
+        toast(siap ? "Ditanda lengkap tanpa PDF." : "Tanda dibatalkan.");
         return LIVE.api("ops.signboard.list").then((r) => {
           LD.order = r.order; LD.sbPadam = !!r.bolehPadam; LD.at.order = r.dikemasKini;
           if (["dbkl", "operations"].includes(currentRoute())) refresh();
-          const o = LD.order.find((x) => x.id === id); if (!o || !kotak.isConnected) return;
-          kotak.innerHTML = sbAkhbarHtml(o);
-          sbKemasTanda(o);
-        }).catch(() => { c.disabled = false; });
-      }).catch((e) => { c.checked = !siap; c.disabled = false; toast(e.message || "Gagal menyimpan tanda."); })
-        .finally(() => kotak.removeAttribute("aria-busy"));
+          const o = LD.order.find((x) => x.id === id); if (!o || !ul.isConnected) return;
+          sbKemasTanda(o); sbDokMuat(ul.dataset.ref);
+        }).catch((e) => toast(e.message || "Gagal memuat semula."));
+      }, (e) => { c.checked = !siap; toast(e.message || "Gagal menyimpan tanda."); })
+        .finally(() => ul.querySelectorAll(".sb-tp-cek").forEach((x) => { x.disabled = false; }));
     });
   }
   /** Muat semula senarai fail tanpa mengosongkan paparan, kemudian jalankan `lepas`. */
@@ -1550,24 +1535,24 @@
         { h: "JPRB", r: (o) => esc(o.rujukanJprb || "—") },
         { h: "Kaedah", r: (o) => esc(o.kaedah || "—") },
         { h: "Kelengkapan", r: (o) => sbTanda(o) },
-        { h: "Status", r: (o) => sbStatusHtml(o) }
+        { h: "Status", r: (o) => sbBadge(o) }
       ].concat(LD.sbPadam ? [{ h: "", r: (o) => '<button type="button" class="btn btn-bahaya small" data-action="sb-padam" data-id="' + esc(o.id) + '" aria-label="Buang fail ' + esc(o.id) + '" title="Buang fail signboard">' + icon("trash") + "</button>" }] : []), all, empty(LD.order.length ? "Tiada fail sepadan." : "Belum ada fail signboard. Klik + Fail Signboard untuk mula.")) + "</section>";
   }
   function openLiveOrder(id) {
     const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
     if (!LD.program && !LD.err.program) liveLoad("program"); // perlu untuk pautan dokumen ke projek
     openInfo({ title: o.id + " · " + (o.tetuan || ""), body: detailList([["Tetuan", esc(o.tetuan || "—")], ["No. Rujukan JPRB", esc(o.rujukanJprb || "—")], ["Kaedah", esc(o.kaedah || "—")],
-        ["Tarikh pasang", esc(o.tarikhOrder || "—")], ["Lokasi", esc(o.lokasi || "—")], ["Status", '<span id="sb-status-fail" data-id="' + esc(o.id) + '">' + sbStatusHtml(o) + "</span>"], ["Kelengkapan", sbTanda(o, true)], ["Didaftar oleh", esc(o.staf || "—")]]) +
+        ["Tarikh pasang", esc(o.tarikhOrder || "—")], ["Lokasi", esc(o.lokasi || "—")], ["Status", '<span id="sb-status-fail" data-id="' + esc(o.id) + '">' + sbBadge(o) + "</span>"], ["Kelengkapan", sbTanda(o, true)], ["Didaftar oleh", esc(o.staf || "—")]]) +
       (o.tajuk ? '<p class="sub-head" style="margin-top:12px">Tajuk projek</p><p class="small" style="white-space:pre-line">' + esc(o.tajuk) + "</p>" : "") +
       (o.catatan ? '<p class="sub-head" style="margin-top:12px">Catatan</p><p class="small" style="white-space:pre-line">' + esc(o.catatan) + "</p>" : "") +
       '<p class="small" style="margin-top:12px">' + btn("Sunting", "sb-borang", "", ' data-id="' + esc(o.id) + '"') + " " + btn("Buka projek (tugasan)", "sb-projek", "", ' data-ref="' + esc(sbRef(o)) + '"') +
       (LD.sbPadam ? " " + btn("Padam fail", "sb-padam", "danger", ' data-id="' + esc(o.id) + '"') : "") + "</p>" +
-      '<h3 class="sub-head" style="margin-top:16px">Dokumen (PDF)</h3><p class="small muted">Seret PDF ke baris yang betul, atau tekan + PDF.</p>' + sbSenaraiHtml(o) +
+      '<h3 class="sub-head" style="margin-top:16px">Dokumen (PDF)</h3><p class="small muted">Seret PDF ke baris yang betul, atau tekan + PDF. Jika bahan itu tidak perlukan PDF, tandakan kotaknya.</p>' + sbSenaraiHtml(o) +
       '<h3 class="sub-head" style="margin-top:16px">' + (o.lengkap ? '<span data-sb-ikon="gambar">' + sbIkon(o.lengkap.gambar) + "</span> " : "") + 'Gambar Signboard</h3><div id="galeri-foto" data-order="' + esc(o.id) + '"><p class="small muted" role="status">Memuatkan gambar…</p></div>',
       actions: btn("Laporan Penuh (PDF)", "sb-penuh", "", ' data-id="' + esc(o.id) + '"') + " " + btn("Jana Gambar (PPTX / PDF)", "sb-laporan", "", ' data-id="' + esc(o.id) + '"') + " " + (o.kaedah === "3B" ? "" : btn("Keratan Akhbar", "akh-borang", "", ' data-tetuan="' + esc(o.tetuan || "") + '" data-jprb="' + esc(o.rujukanJprb || "") + '" data-tarikh="' + esc(o.tarikhPasang || "") + '"') + " ") +
         btn("+ Tambah Gambar", "foto-tambah", "primary", ' data-id="' + esc(o.id) + '"') });
     fotoMuat(o.id);
-    sbDokMuat(sbRef(o)); sbAkhbarSedia(o.id); sbSenaraiSedia(o.id);
+    sbDokMuat(sbRef(o)); sbTpSedia(o.id); sbSenaraiSedia(o.id);
   }
   /** Senarai dokumen fail (Documents, rujukan PROJEK = ORD-<id>). Tunggu DK.list jika belum dimuat. */
   function sbDokMuat(ref, cubaan) {
@@ -1580,7 +1565,7 @@
       const milik = docs.filter((d) => (t.dataset.kat === "*" ? !dikenali.includes(katDok(d)) : katDok(d) === t.dataset.kat));
       if (t.dataset.kat === "*") t.closest("li").hidden = !milik.length;
       t.innerHTML = milik.length ? milik.map((d) => '<div class="sb-dok-baris">' + (d.bolehUbah ? '<input type="checkbox" class="sb-dok-cek" value="' + esc(d.doc_id) + '"' + (sbSalinan(milik).includes(d.doc_id) ? " data-salinan" : "") + ' aria-label="' + esc("Pilih " + d.tajuk) + '">' : "") + '<div><button type="button" class="text-link" data-action="dk-lihat" data-id="' + esc(d.doc_id) + '">' + esc(d.tajuk) + "</button> <span>" + (t.dataset.kat === "*" ? esc(d.kategori) + " · " : "") + (d.jenis === "PDF" && d.saiz_bait ? esc(dkSaiz(d.saiz_bait)) : "Pautan") + " · " + esc(namaPapar(d.oleh || "")) + " · " + esc(dkTarikh(d.updated_at || d.created_at)) + "</span></div></div>").join("") + sbPilihHtml(milik)
-        : t.dataset.kat === "Keratan Akhbar" && document.querySelector("#sb-akhbar-cek:checked") ? "" : "Belum ada PDF";
+        : t.parentElement.querySelector(".sb-tp-cek:checked") ? "" : "Belum ada PDF";
     });
   }
   /** Salinan berulang: tajuk dan saiz (bait) sama. Yang pertama dimuat naik dikekalkan. */
@@ -1612,14 +1597,149 @@
     if (ok) sbSegar(() => { const o = LD.order.find((x) => x.id === id); if (o && document.querySelector('#sb-dok[data-ref="' + ref + '"]')) sbKemasTanda(o); });
   }
   const sbSusunDok = (a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.doc_id).localeCompare(String(b.doc_id));
+  const sbTajukDok = (o, kat) => ((kat === "Keratan Akhbar" ? "THE SUN, UM DAN NANYANG " : kat === "Signboard Laman Web" ? "SIGNBOARD LAMAN WEB DBKL " : kat.toUpperCase() + " ") + gsbTetuan(o) + (kat === "Keratan Akhbar" && o.tarikhOrder ? " " + o.tarikhOrder.replace(/\//g, ".") : "")).slice(0, 150);
   /** Muat naik PDF ke Documents, dipaut ke projek fail ini. Tunggu senarai Program (untuk pemilih projek). */
   function sbDokTambah(id, kat, cubaan, fail) {
     const o = (LD.order || []).find((x) => x.id === id); if (!o) return;
     if (!LD.program && !LD.err.program && (cubaan || 0) < 30) { if ((cubaan || 0) === 0) toast("Menyediakan…"); liveLoad("program"); setTimeout(() => sbDokTambah(id, kat, (cubaan || 0) + 1, fail), 500); return; }
     dkBorang(null, sbRef(o), kat, () => sbSegar(() => openLiveOrder(id)));
     const tj = modal.querySelector("[name=tajuk]");
-    if (tj && !tj.value) tj.value = ((kat === "Keratan Akhbar" ? "THE SUN, UM DAN NANYANG " : kat === "Signboard Laman Web" ? "SIGNBOARD LAMAN WEB DBKL " : kat.toUpperCase() + " ") + gsbTetuan(o) + (kat === "Keratan Akhbar" && o.tarikhOrder ? " " + o.tarikhOrder.replace(/\//g, ".") : "")).slice(0, 150);
+    if (tj && !tj.value) tj.value = sbTajukDok(o, kat);
     if (fail && fail.length) { if (kat === KAT_SOFTCOPY) toast("Lepaskan PDF ke ruang bahasa yang betul dalam borang ini."); else isiFail(modal.querySelector("[name=fail]"), fail); }
+  }
+  /* ========== Imbas keratan akhbar (17/12/2026, pemilik) ==========
+   * Gambar → potong empat sudut kertas (dicari automatik, boleh dilaras) → luruskan + cerahkan → halaman PDF A4 → Documents "Keratan Akhbar".
+   * Semua pemprosesan dalam pelayar (imbas.js, pdf-lib). IM kekal jika tetingkap tertutup, supaya halaman yang sudah diimbas tidak hilang. */
+  const IM_MAKS = 6, IM_GAYA = [["dokumen", "Dokumen"], ["hitam", "Hitam putih"], ["asal", "Asal"]];
+  let IM = null; // { id, hal: [{ jpg, w, h, a4 }], giliran: [File], kini: { kanvas, img, q, gaya, hasil } }
+  const imPilihHtml = () => (rsTelefon() ? '<label class="btn primary">' + icon("kamera") + '<b>Ambil gambar</b><input type="file" class="sr" data-rs-fail accept="image/*" capture="environment"></label>' : "") +
+    '<label class="btn">' + icon("muatnaik") + '<b>Pilih gambar</b><input type="file" class="sr" data-rs-fail accept="image/*" multiple></label>';
+  function imModal(tajuk, body, actions) { openInfo({ title: tajuk, body: body, actions: actions }); modal.querySelector(".modal-body").classList.add("im"); }
+  const imKlik = (sel, fn) => { const x = modal.querySelector(sel); if (x) x.addEventListener("click", fn); };
+  async function imMula(id) {
+    if (!LD.order || !LD.order.some((x) => x.id === id)) return;
+    try { await muatSkrip("imbas.js"); } catch (e) { toast(e.message); return; }
+    if (!IM || IM.id !== id) IM = { id: id, hal: [], giliran: [], kini: null };
+    IM.giliran = []; IM.kini = null; imSenarai();
+  }
+  /** Langkah 1 dan 4: halaman yang sudah diimbas, tajuk dan simpan. */
+  function imSenarai() {
+    const o = LD.order.find((x) => x.id === IM.id), n = IM.hal.length;
+    imModal("Imbas Keratan Akhbar", '<p class="small muted">' + (n ? "Tambah halaman lain, atau simpan sebagai satu PDF." : "Letak kertas keratan di atas permukaan yang rata dan terang, kemudian ambil gambar seluruh kertas.") + "</p>" +
+      (n ? '<ul class="rs-halaman">' + IM.hal.map((h, i) => '<li class="rs-hal"><img src="' + h.jpg + '" alt="Halaman ' + (i + 1) + '"><button type="button" class="icon-btn" data-im-buang="' + i + '" aria-label="Buang halaman ' + (i + 1) + '">' + icon("close") + "</button></li>").join("") + "</ul>" : "") +
+      '<div class="rs-tambah">' + imPilihHtml() + "</div>" +
+      (n ? '<div class="field" style="margin-top:16px"><label for="im-tajuk">Tajuk dokumen</label><input id="im-tajuk" type="text" maxlength="150" value="' + esc(IM.tajuk || sbTajukDok(o, "Keratan Akhbar")) + '"></div>' : ""),
+      '<button type="button" class="btn" id="im-kembali">Kembali ke fail</button> ' + (n ? '<button type="button" class="btn primary" id="im-simpan">Simpan PDF</button> ' : ""));
+    const body = modal.querySelector(".im");
+    rsDengarFail(body, (l) => {
+      const g = l.filter((x) => !/pdf/i.test(x.type)); if (g.length < l.length) toast("Untuk fail PDF, guna butang + PDF dalam fail signboard.");
+      const muat = IM_MAKS - IM.hal.length; if (g.length > muat) toast("Maksimum " + IM_MAKS + " halaman untuk satu PDF.");
+      IM.giliran = g.slice(0, Math.max(0, muat)); if (IM.giliran.length) imSeterusnya();
+    });
+    const t = modal.querySelector("#im-tajuk"); if (t) t.addEventListener("input", () => { IM.tajuk = t.value; });
+    body.addEventListener("click", (ev) => { const x = ev.target.closest("[data-im-buang]"); if (x && window.confirm("Buang halaman ini?")) { IM.hal.splice(+x.dataset.imBuang, 1); imSenarai(); } });
+    imKlik("#im-kembali", () => openLiveOrder(IM.id)); imKlik("#im-simpan", (ev) => imSimpan(ev.currentTarget));
+  }
+  async function imSeterusnya() {
+    const g = IM.giliran.shift(); if (!g) { IM.kini = null; imSenarai(); return; }
+    try {
+      const url = await fotoMampat(g, 2800, .93), im = await new Promise((ok, x) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => x(new Error("Fail bukan gambar yang boleh dibaca.")); i.src = url; });
+      const k = document.createElement("canvas"); k.width = im.width; k.height = im.height; const c = k.getContext("2d", { willReadFrequently: true }); c.drawImage(im, 0, 0);
+      IM.kini = { kanvas: k, img: { data: c.getImageData(0, 0, k.width, k.height).data, w: k.width, h: k.height }, q: null, gaya: "dokumen" };
+      imCari(); imPotong();
+    } catch (e) { toast(e.message || "Gambar tidak dapat dibaca."); imSeterusnya(); }
+  }
+  const imPenuh = (k) => [[0, 0], [k.width, 0], [k.width, k.height], [0, k.height]];
+  function imCari() {
+    const x = IM.kini, K = x.kanvas, s = Math.min(1, 320 / Math.max(K.width, K.height));
+    let a = K; // kecilkan berperingkat supaya corak halus tidak menjadi bunyi
+    while (a.width * .5 > K.width * s) { const t = document.createElement("canvas"); t.width = Math.round(a.width / 2); t.height = Math.round(a.height / 2); t.getContext("2d").drawImage(a, 0, 0, t.width, t.height); a = t; }
+    const k = document.createElement("canvas"); k.width = Math.round(K.width * s); k.height = Math.round(K.height * s);
+    const c = k.getContext("2d"); c.drawImage(a, 0, 0, k.width, k.height);
+    const q = window.SCE_IMBAS.cariTepi({ data: c.getImageData(0, 0, k.width, k.height).data, w: k.width, h: k.height });
+    x.jumpa = !!q; x.putar = 0;
+    const cx = q ? q.reduce((t, p) => t + p[0], 0) / 4 : 0, cy = q ? q.reduce((t, p) => t + p[1], 0) / 4 : 0, d = .992; // ke dalam sedikit supaya latar tidak tertinggal di tepi
+    x.q = q ? q.map((p) => [Math.min(K.width, (cx + (p[0] - cx) * d) / s), Math.min(K.height, (cy + (p[1] - cy) * d) / s)]) : imPenuh(K).map((p) => [p[0] + (p[0] ? -.08 : .08) * K.width, p[1] + (p[1] ? -.08 : .08) * K.height]);
+  }
+  /** Langkah 2: laras empat sudut (atau tengah sisi) pada kertas. */
+  function imPotong() {
+    const x = IM.kini, K = x.kanvas, nama = ["Sudut kiri atas", "Sudut kanan atas", "Sudut kanan bawah", "Sudut kiri bawah"];
+    imModal("Laras tepi kertas", '<p class="small muted" role="status">' + (x.jumpa ? "Tepi kertas dijumpai. Laras bulatan jika belum tepat." : "Tepi kertas tidak jelas. Seret bulatan ke empat sudut kertas.") + '</p><div class="im-potong"><div class="im-bingkai"><svg viewBox="0 0 ' + K.width + " " + K.height + '" preserveAspectRatio="none" aria-hidden="true"><path class="im-luar"></path><polygon></polygon></svg>' +
+      nama.map((n, i) => '<span class="im-sisi" data-s="' + i + '"></span>').join("") + nama.map((n, i) => '<button type="button" class="im-sudut" data-i="' + i + '" aria-label="' + n + '"></button>').join("") +
+      '<canvas class="im-kanta" width="120" height="120" hidden></canvas></div></div><div class="im-alat"><button type="button" class="btn small" id="im-auto">Cari tepi semula</button><button type="button" class="btn small" id="im-penuh">Seluruh gambar</button></div>',
+      '<button type="button" class="btn" id="im-batal">Batal gambar ini</button> <button type="button" class="btn primary" id="im-terus">Seterusnya</button> ');
+    const b = modal.querySelector(".im-bingkai"), poli = b.querySelector("polygon"), luar = b.querySelector(".im-luar"), kanta = b.querySelector(".im-kanta");
+    K.className = "im-gambar"; b.prepend(K); b.style.aspectRatio = K.width + " / " + K.height; b.style.setProperty("--n", K.width / K.height);
+    const had = (v, m) => Math.max(0, Math.min(m, v));
+    const lukis = () => {
+      const t = x.q.map((p) => p.map(Math.round).join(",")); poli.setAttribute("points", t.join(" ")); luar.setAttribute("d", "M0,0H" + K.width + "V" + K.height + "H0ZM" + t.join("L") + "Z");
+      const letak = (el, p) => { el.style.left = p[0] / K.width * 100 + "%"; el.style.top = p[1] / K.height * 100 + "%"; };
+      b.querySelectorAll(".im-sudut").forEach((el) => letak(el, x.q[+el.dataset.i]));
+      b.querySelectorAll(".im-sisi").forEach((el) => { const i = +el.dataset.s, a = x.q[i], c = x.q[(i + 1) % 4]; letak(el, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]); });
+    };
+    const cembung = (q) => q.every((p, i) => { const r = q[(i + 1) % 4], s = q[(i + 2) % 4]; return (r[0] - p[0]) * (s[1] - r[1]) - (r[1] - p[1]) * (s[0] - r[0]) > 0; });
+    const gerak = (idx, dx, dy) => { const q = x.q.map((p, i) => (idx.includes(i) ? [had(p[0] + dx, K.width), had(p[1] + dy, K.height)] : p)); if (cembung(q)) { x.q = q; lukis(); } };
+    const kantaPapar = (i) => { // pembesar: jari menutup sudut
+      const p = x.q[i], r = K.width / b.clientWidth * 30, c = kanta.getContext("2d"); kanta.hidden = false; kanta.classList.toggle("kanan", p[0] < K.width / 2);
+      c.fillStyle = "#000"; c.fillRect(0, 0, 120, 120); c.drawImage(K, p[0] - r, p[1] - r, 2 * r, 2 * r, 0, 0, 120, 120);
+      c.strokeStyle = "#12A996"; c.lineWidth = 2; c.beginPath(); c.moveTo(60, 40); c.lineTo(60, 80); c.moveTo(40, 60); c.lineTo(80, 60); c.stroke();
+    };
+    let seret = null;
+    b.addEventListener("pointerdown", (ev) => {
+      const a = ev.target.closest(".im-sudut, .im-sisi"); if (!a) return; ev.preventDefault();
+      const sudut = a.matches(".im-sudut"), i = +(sudut ? a.dataset.i : a.dataset.s); seret = { idx: sudut ? [i] : [i, (i + 1) % 4], x: ev.clientX, y: ev.clientY };
+      try { b.setPointerCapture(ev.pointerId); } catch (e) { /* penuding sudah tamat */ }
+      if (sudut) { a.focus({ preventScroll: true }); kantaPapar(i); }
+    });
+    b.addEventListener("pointermove", (ev) => { if (!seret) return; const s = K.width / b.clientWidth; gerak(seret.idx, (ev.clientX - seret.x) * s, (ev.clientY - seret.y) * s); seret.x = ev.clientX; seret.y = ev.clientY; if (seret.idx.length === 1) kantaPapar(seret.idx[0]); });
+    const lepas = () => { seret = null; kanta.hidden = true; }; b.addEventListener("pointerup", lepas); b.addEventListener("pointercancel", lepas);
+    b.addEventListener("keydown", (ev) => {
+      const a = ev.target.closest(".im-sudut"), v = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key]; if (!a || !v) return;
+      ev.preventDefault(); const n = K.width / 200 * (ev.shiftKey ? 5 : 1); gerak([+a.dataset.i], v[0] * n, v[1] * n);
+    });
+    imKlik("#im-auto", () => { imCari(); if (!x.jumpa) toast("Tepi kertas tidak jelas. Seret bulatan ke empat sudut kertas."); lukis(); });
+    imKlik("#im-penuh", () => { x.q = imPenuh(K); lukis(); });
+    imKlik("#im-batal", () => imSeterusnya());
+    imKlik("#im-terus", (ev) => { const t = ev.currentTarget; t.disabled = true; t.textContent = "Memproses…"; setTimeout(() => { x.lurus = window.SCE_IMBAS.luruskan(x.img, x.q, 2000); if (t.isConnected) imHasil(); }, 30); });
+    lukis();
+  }
+  /** Langkah 3: pilih rupa (Dokumen / Hitam putih / Asal), putar, kemudian guna halaman. */
+  function imHasil() {
+    const x = IM.kini, sudut = () => { const n = x.putar % 4; return x.q.map((p, i) => x.q[(i - n + 4) % 4]); }; // putar 90° = sudut digilir
+    imModal("Semak halaman", '<div class="im-alat"><div class="suara-bahasa" role="group" aria-label="Rupa halaman">' + IM_GAYA.map(([k, n]) => '<button type="button" data-im-gaya="' + k + '"><span>' + n + "</span></button>").join("") + '</div><button type="button" class="btn small" id="im-putar">Putar</button></div><div class="im-hasil"></div>',
+      '<button type="button" class="btn" id="im-undur">Laras semula</button> <button type="button" class="btn primary" id="im-guna">Guna halaman ini</button> ');
+    const tempat = modal.querySelector(".im-hasil");
+    const papar = () => {
+      const h = window.SCE_IMBAS.tapis(x.lurus, x.gaya), k = document.createElement("canvas"); k.width = h.w; k.height = h.h;
+      k.getContext("2d").putImageData(new ImageData(h.data, h.w, h.h), 0, 0); k.setAttribute("role", "img"); k.setAttribute("aria-label", "Pratonton halaman"); tempat.replaceChildren(k); x.hasil = k;
+      modal.querySelectorAll("[data-im-gaya]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.imGaya === x.gaya)));
+    };
+    modal.querySelectorAll("[data-im-gaya]").forEach((b) => b.addEventListener("click", () => { x.gaya = b.dataset.imGaya; papar(); }));
+    imKlik("#im-putar", () => { x.putar++; x.lurus = window.SCE_IMBAS.luruskan(x.img, sudut(), 2000); papar(); });
+    imKlik("#im-undur", () => { x.putar = 0; imPotong(); });
+    imKlik("#im-guna", () => {
+      let jpg = ""; for (const m of [.85, .75, .65, .55, .45]) { jpg = x.hasil.toDataURL("image/jpeg", m); if (jpg.length * .75 < 8e5) break; } // 6 halaman kekal di bawah 5 MB
+      IM.hal.push({ jpg: jpg, w: x.hasil.width, h: x.hasil.height, a4: x.lurus.a4 }); imSeterusnya();
+    });
+    papar();
+  }
+  async function imPdf(hal, tajuk) {
+    await muatSkrip("pdf-lib.min.js");
+    const pdf = await window.PDFLib.PDFDocument.create(); pdf.setTitle(tajuk); pdf.setProducer("SCE CENTRAL");
+    for (const h of hal) {
+      const g = await pdf.embedJpg(h.jpg), tegak = h.h >= h.w, P = 841.89, L = h.a4 ? 595.28 : P * Math.min(h.w, h.h) / Math.max(h.w, h.h), W = tegak ? L : P, H = tegak ? P : L;
+      pdf.addPage([W, H]).drawImage(g, { x: 0, y: 0, width: W, height: H });
+    }
+    return pdf.saveAsBase64();
+  }
+  async function imSimpan(b) {
+    const id = IM.id, o = LD.order.find((x) => x.id === id), tajuk = modal.querySelector("#im-tajuk").value.trim(); if (tajuk.length < 3) { toast("Tajuk wajib (min 3 aksara)."); return; }
+    modal.querySelectorAll(".im button, .im input, .modal-foot button").forEach((x) => { x.disabled = true; }); b.textContent = "Menyimpan PDF…";
+    try {
+      const data = await imPdf(IM.hal, tajuk); if (data.length * .75 > DK_MAKS_PDF) throw new Error("PDF melebihi 5 MB. Buang satu halaman dan cuba lagi.");
+      await LIVE.api("docs.save", { doc_id: "", cara: "PDF", tajuk: tajuk, kategori: "Keratan Akhbar", url: "", rujukan_jenis: "PROJEK", rujukan: sbRef(o), catatan: "", no_rujukan: "", data: data, mime: "application/pdf", nama_fail: tajuk + ".pdf" });
+    } catch (e) { toast(e.message || "Gagal menyimpan PDF."); if (modal.open && b.isConnected) imSenarai(); return; }
+    IM = null; toast("Keratan akhbar disimpan sebagai PDF."); DK.list = null; DK.err = null; dkLoad(); sbSegar(() => openLiveOrder(id));
   }
   function sbBorang(id, selepas) {
     const o = id ? (LD.order || []).find((x) => x.id === id) : null;
@@ -1887,7 +2007,7 @@
     const cek = (nilai, label, kecil) => '<label class="check-row"><input type="checkbox" data-lp="' + esc(nilai) + '" checked> <span>' + esc(label) + (kecil ? ' <span class="muted small">' + esc(kecil) + "</span>" : "") + "</span></label>";
     const senarai = LP_SUSUN(o).map(([, isi], bi) => isi.map(([nama, kat], ii) => {
       no++;
-      const web = kat === "WEB" ? pdf("Signboard Laman Web").slice(-1) : [], ada = kat === "GAMBAR" ? nG > 0 : kat === "WEB" ? web.length > 0 || (o.lengkap || {}).lamanWeb > 0 : pdf(kat).length > 0;
+      const web = kat === "WEB" ? pdf("Signboard Laman Web").slice(-1) : [], ada = kat === "GAMBAR" ? nG > 0 : kat === "WEB" ? web.length > 0 || ((o.lengkap || {}).lamanWeb > 0 && !(o.tanda || {}).lamanWeb) : pdf(kat).length > 0;
       const paut = docs.filter((d) => katDok(d) === kat && d.jenis !== "PDF").length;
       if (!ada) kurang++;
       return "<li>" + sbIkon(ada) + '<div class="sb-bahan"><b>' + no + ". <span>" + esc(nama) + "</span></b>" +
@@ -5021,7 +5141,7 @@
     "live-detail"(el) { openLiveDetail(el.dataset.kunci); },
     "live-order"(el) { openLiveOrder(el.dataset.id); },
     "sb-borang"(el) { sbBorang(el.dataset.id || ""); },
-    "sb-selesai"(el) { return sbSelesai(el.dataset.id, el.dataset.siap === "1"); },
+    "imbas-mula"(el) { return imMula(el.dataset.id); },
     "sb-padam"(el) { sbPadam(el.dataset.id); },
     "sb-dok-salinan"(el) { const t = el.closest(".sb-fail"); t.querySelectorAll(".sb-dok-cek").forEach((x) => { x.checked = x.hasAttribute("data-salinan"); }); sbPilihKemas(t); },
     "sb-dok-buang"(el) { return sbDokBuang(el.closest(".sb-fail")); },

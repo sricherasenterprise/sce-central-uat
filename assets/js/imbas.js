@@ -1,0 +1,145 @@
+/* SCE CENTRAL: pengimbas kertas (17/12/2026). Logik piksel sahaja, dimuat bila perlu, semuanya dalam pelayar.
+ * Imej = { data: RGBA, w, h }. Sudut (quad) = [kiri atas, kanan atas, kanan bawah, kiri bawah], setiap satu [x, y]. */
+(function (global) {
+  "use strict";
+
+  /** Cari kertas putih: garis tepi yang bahagian dalamnya lebih putih daripada luar. null = tidak pasti. Guna imej kecil (~320 px). */
+  function cariTepi(img) {
+    const w = img.w, h = img.h, d = img.data, n = w * h;
+    // "Keputihan" = saluran paling gelap: kertas putih tinggi, kain / meja berwarna rendah
+    let p = new Float32Array(n); for (let i = 0; i < n; i++) p[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+    for (let k = 0; k < 2; k++) {
+      const q = new Float32Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let s = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < w && Y < h) { s += p[Y * w + X]; c++; } }
+        q[y * w + x] = s / c;
+      }
+      p = q;
+    }
+    const M = 25, CM = 12, SM = .04, cx = w / 2, cy = h / 2; // kecondongan garis: -0.48 hingga 0.48
+    const A = { kiri: new Float32Array(M * w), kanan: new Float32Array(M * w), atas: new Float32Array(M * h), bawah: new Float32Array(M * h) };
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x, gx = p[i + 2] - p[i - 2], gy = p[i + 2 * w] - p[i - 2 * w], ax = Math.abs(gx), ay = Math.abs(gy);
+      if (Math.max(ax, ay) < 6) continue;
+      const tegak = ax >= ay, g = Math.min(tegak ? ax : ay, 40), T = tegak ? (gx > 0 ? A.kiri : A.kanan) : gy > 0 ? A.atas : A.bawah, had = tegak ? w : h;
+      for (let m = 0; m < M; m++) { const r = Math.round(tegak ? x - (m - CM) * SM * (y - cy) : y - (m - CM) * SM * (x - cx)); if (r >= 0 && r < had) T[m * had + r] += g; }
+    }
+    const puncak = (T, had) => {
+      const out = [], t = T.slice();
+      for (let k = 0; k < 9; k++) {
+        let b = 0, bi = -1; for (let i = 0; i < t.length; i++) if (t[i] > b) { b = t[i]; bi = i; }
+        if (bi < 0) break;
+        const m = Math.floor(bi / had), r = bi % had; out.push({ m: (m - CM) * SM, r });
+        for (let a = Math.max(0, m - 3); a <= Math.min(M - 1, m + 3); a++) for (let c = Math.max(0, r - 5); c <= Math.min(had - 1, r + 5); c++) t[a * had + c] = 0;
+      }
+      return out;
+    };
+    const V1 = puncak(A.kiri, w), V2 = puncak(A.kanan, w), H1 = puncak(A.atas, h), H2 = puncak(A.bawah, h);
+    const silang = (v, g) => { const y = (g.r + g.m * (v.r - v.m * cy - cx)) / (1 - g.m * v.m); return [v.r + v.m * (y - cy), y]; };
+    const nilai = (x, y) => (x < 0 || y < 0 || x >= w - .5 || y >= h - .5 ? -1 : p[Math.round(y) * w + Math.round(x)]);
+    /** Sokongan satu sisi: purata beza dalam − luar (−0.5 hingga 1). Sisi di luar bingkai dikira lemah. */
+    const sisi = (a, b) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L; let s = 0;
+      for (let k = 1; k < 40; k++) { const x = a[0] + dx * k / 40, y = a[1] + dy * k / 40, i = nilai(x + nx * 3, y + ny * 3), o = nilai(x - nx * 3, y - ny * 3); s += i < 0 || o < 0 ? 0 : Math.max(-.5, Math.min(1, (i - o) / 16)); }
+      return s / 39;
+    };
+    let best = null;
+    V1.forEach((l) => V2.forEach((r) => { if (r.r - l.r < w * .3) return; H1.forEach((t) => H2.forEach((b) => {
+      if (b.r - t.r < h * .25) return;
+      const q = [silang(l, t), silang(r, t), silang(r, b), silang(l, b)];
+      if (q.some((c) => c[0] < -w * .04 || c[0] > w * 1.04 || c[1] < -h * .04 || c[1] > h * 1.04)) return;
+      const luas = Math.abs(q.reduce((s, c, i) => { const e = q[(i + 1) % 4]; return s + c[0] * e[1] - e[0] * c[1]; }, 0)) / 2 / n; if (luas < .12) return;
+      const S = [sisi(q[0], q[1]), sisi(q[1], q[2]), sisi(q[2], q[3]), sisi(q[3], q[0])];
+      const skor = ((S[0] + S[1] + S[2] + S[3]) / 4 + .6 * Math.min(S[0], S[1], S[2], S[3])) * (.6 + .4 * Math.sqrt(luas));
+      if (!best || skor > best.skor) best = { skor, q };
+    })); }));
+    if (!best || best.skor < .3) return null;
+    return best.q.map((c) => [Math.max(0, Math.min(w, c[0])), Math.max(0, Math.min(h, c[1]))]);
+  }
+
+  /** Saiz hasil: purata sisi bertentangan; nisbah hampir A4 dijadikan A4 tepat. */
+  function saizHasil(q, maks) {
+    const j = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    let W = (j(q[0], q[1]) + j(q[3], q[2])) / 2, H = (j(q[0], q[3]) + j(q[1], q[2])) / 2;
+    const R = Math.SQRT2, n = Math.max(W, H) / Math.max(1, Math.min(W, H)), a4 = n > R * .86 && n < R * 1.16;
+    if (a4) { if (H >= W) W = H / R; else H = W / R; }
+    const s = Math.min(1, maks / Math.max(W, H));
+    return { w: Math.max(40, Math.round(W * s)), h: Math.max(40, Math.round(H * s)), a4 };
+  }
+
+  /** Potong ikut empat sudut dan luruskan (homografi, bilinear). Latar di luar sudut hilang. */
+  function luruskan(img, q, maks) {
+    const z = saizHasil(q, maks || 2000), W = z.w, H = z.h, o = new Uint8ClampedArray(W * H * 4), d = img.data, w = img.w, h = img.h;
+    const [a, b, c, e] = q, dx1 = b[0] - c[0], dx2 = e[0] - c[0], dx3 = a[0] - b[0] + c[0] - e[0], dy1 = b[1] - c[1], dy2 = e[1] - c[1], dy3 = a[1] - b[1] + c[1] - e[1], det = dx1 * dy2 - dx2 * dy1 || 1e-9;
+    const g = (dx3 * dy2 - dx2 * dy3) / det, k = (dx1 * dy3 - dx3 * dy1) / det;
+    const A = b[0] - a[0] + g * b[0], B = e[0] - a[0] + k * e[0], D = b[1] - a[1] + g * b[1], E = e[1] - a[1] + k * e[1];
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+      const u = (x + .5) / W, v = (y + .5) / H, t = g * u + k * v + 1;
+      const X = Math.max(0, Math.min(w - 1.001, (A * u + B * v + a[0]) / t - .5)), Y = Math.max(0, Math.min(h - 1.001, (D * u + E * v + a[1]) / t - .5));
+      const x0 = X | 0, y0 = Y | 0, fx = X - x0, fy = Y - y0, p = (y0 * w + x0) * 4, r = p + (x0 < w - 1 ? 4 : 0), s = p + (y0 < h - 1 ? w * 4 : 0), f = s + (r - p);
+      for (let m = 0; m < 3; m++) o[i + m] = (d[p + m] * (1 - fx) + d[r + m] * fx) * (1 - fy) + (d[s + m] * (1 - fx) + d[f + m] * fx) * fy;
+      o[i + 3] = 255;
+    }
+    return { data: o, w: W, h: H, a4: z.a4 };
+  }
+
+  const N = 24;
+  /** Warna kertas setiap petak (purata 20% piksel paling cerah). */
+  function petak(img) {
+    const { data: d, w, h } = img, out = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const x0 = Math.floor(c * w / N), x1 = Math.max(x0 + 1, Math.floor((c + 1) * w / N)), y0 = Math.floor(r * h / N), y1 = Math.max(y0 + 1, Math.floor((r + 1) * h / N)), l = [];
+      const st = Math.max(1, Math.floor(Math.min(x1 - x0, y1 - y0) / 14));
+      for (let y = y0; y < y1; y += st) for (let x = x0; x < x1; x += st) { const i = (y * w + x) * 4; l.push([d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11, d[i], d[i + 1], d[i + 2]]); }
+      l.sort((a, b) => b[0] - a[0]); const t = l.slice(0, Math.max(1, Math.floor(l.length * .2))), s = [0, 0, 0, 0]; t.forEach((v) => v.forEach((z, i) => { s[i] += z; }));
+      out.push({ u: (c + .5) / N, v: (r + .5) / N, L: s[0] / t.length, rgb: [s[1] / t.length, s[2] / t.length, s[3] / t.length] });
+    }
+    return out;
+  }
+  const asasKuad = (u, v) => [1, u, v, u * u, u * v, v * v];
+  /** Kuasa dua terkecil berpemberat, 6 pekali. */
+  function suai(P, berat, nilai) {
+    const m = Array.from({ length: 6 }, () => new Float64Array(7));
+    P.forEach((p, i) => { const f = asasKuad(p.u, p.v), b = berat[i], y = nilai(p); for (let r = 0; r < 6; r++) { for (let c = 0; c < 6; c++) m[r][c] += b * f[r] * f[c]; m[r][6] += b * f[r] * y; } });
+    for (let i = 0; i < 6; i++) {
+      m[i][i] += 1e-6; let k = i; for (let r = i + 1; r < 6; r++) if (Math.abs(m[r][i]) > Math.abs(m[k][i])) k = r; [m[i], m[k]] = [m[k], m[i]];
+      for (let r = 0; r < 6; r++) if (r !== i) { const f = m[r][i] / m[i][i]; for (let c = i; c < 7; c++) m[r][c] -= f * m[i][c]; }
+    }
+    return m.map((r, i) => r[6] / r[i]);
+  }
+
+  /** "dokumen": kertas menjadi putih, warna keratan kekal. "hitam": teks hitam atas putih. "asal": tiada perubahan. */
+  function tapis(img, jenis) {
+    if (jenis === "asal") return img;
+    const { data: d, w, h } = img, o = new Uint8ClampedArray(d.length), P = petak(img), hadL = (v, a, b) => (v < a ? a : v > b ? b : v);
+    if (jenis === "hitam") {
+      for (let y = 0, i = 0; y < h; y++) {
+        const r = hadL(y / h * N - .5, 0, N - 1.001), r0 = r | 0, fr = r - r0;
+        for (let x = 0; x < w; x++, i += 4) {
+          const c = hadL(x / w * N - .5, 0, N - 1.001), c0 = c | 0, fc = c - c0, k = r0 * N + c0;
+          const b = (P[k].L * (1 - fc) + P[k + 1].L * fc) * (1 - fr) + (P[k + N].L * (1 - fc) + P[k + N + 1].L * fc) * fr;
+          o[i] = o[i + 1] = o[i + 2] = hadL(((d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / Math.max(30, b) - .4) / .45, 0, 1) * 255; o[i + 3] = 255;
+        }
+      }
+      return { data: o, w, h, a4: img.a4 };
+    }
+    // Cahaya kertas = permukaan licin pada petak paling cerah; petak gelap (keratan, gambar) diabaikan
+    const L = P.map((p) => p.L).sort((a, b) => b - a), ref = L[Math.floor(L.length * .25)]; let berat = P.map((p) => (p.L > ref * .85 ? 1 : .01));
+    for (let k = 0; k < 4; k++) { const q = suai(P, berat, (p) => p.L); berat = P.map((p) => { const e = p.L - asasKuad(p.u, p.v).reduce((s, f, i) => s + f * q[i], 0); return e < -10 ? .005 : 1; }); }
+    const K = [0, 1, 2].map((m) => suai(P, berat, (p) => p.rgb[m])), minBg = ref * .45;
+    // Bayang: petak lebih gelap tetapi masih neutral (bukan kertas akhbar yang kekuningan) dicerahkan ikut petak itu sendiri
+    const G = P.map((p) => { const f = asasKuad(p.u, p.v), b = K.map((q) => Math.max(minBg, f.reduce((s, z, i) => s + z * q[i], 0))), n = p.rgb.map((z, m) => z / b[m]), a = Math.min(...n), t = Math.max(...n); return t < .5 || (t - a) / t > .045 ? 1 : Math.min(1, t); });
+    for (let y = 0, i = 0; y < h; y++) {
+      const v = (y + .5) / h, B = K.map((q) => [q[0] + q[2] * v + q[5] * v * v, q[1] + q[4] * v, q[3]]), r = hadL(v * N - .5, 0, N - 1.001), r0 = r | 0, fr = r - r0;
+      for (let x = 0; x < w; x++, i += 4) {
+        const u = (x + .5) / w, c = hadL(u * N - .5, 0, N - 1.001), c0 = c | 0, fc = c - c0, k = r0 * N + c0, bayang = (G[k] * (1 - fc) + G[k + 1] * fc) * (1 - fr) + (G[k + N] * (1 - fc) + G[k + N + 1] * fc) * fr;
+        for (let m = 0; m < 3; m++) { const b = Math.max(minBg, B[m][0] + B[m][1] * u + B[m][2] * u * u); o[i + m] = hadL((d[i + m] / (b * bayang) - .1) / .82, 0, 1) * 255; }
+        o[i + 3] = 255;
+      }
+    }
+    return { data: o, w, h, a4: img.a4 };
+  }
+
+  global.SCE_IMBAS = { cariTepi, saizHasil, luruskan, tapis };
+  if (typeof module !== "undefined" && module.exports) module.exports = global.SCE_IMBAS;
+})(typeof window !== "undefined" ? window : globalThis);
