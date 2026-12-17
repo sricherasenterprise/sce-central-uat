@@ -161,6 +161,7 @@ window.SCE_KAMUS_EN = {
   "Aktiviti dibuang.": "Activity removed.",
   "Ditanda oleh": "Marked by", "Tidak perlu PDF (kira sebagai lengkap)": "No PDF needed (count as complete)", "Ditanda lengkap tanpa PDF.": "Marked complete without a PDF.", "Tanda dibatalkan.": "Mark removed.",
   "Seret PDF ke baris yang betul, atau tekan + PDF. Jika bahan itu tidak perlukan PDF, tandakan kotaknya.": "Drag a PDF onto the right row, or press + PDF. If the item does not need a PDF, tick its box.",
+  "Memuatkan PDF…": "Loading PDF…", "Halaman ini tidak dapat dipapar. Guna Buka di tab baharu.": "This page cannot be shown. Use Open in new tab.",
   /* Imbas keratan akhbar */
   "Imbas": "Scan", "Imbas Keratan Akhbar": "Scan Newspaper Clipping", "Satu halaman": "Single page", "Banyak halaman": "Multiple pages", "Semak tepi": "Check edges",
   "Semua halaman disimpan sebagai satu PDF. Tekan gambar untuk laras tepi atau rupa.": "All pages are saved as one PDF. Tap a photo to adjust its edges or look.", "Halaman sedia untuk disimpan sebagai PDF. Tekan gambar untuk laras semula.": "The page is ready to save as a PDF. Tap the photo to adjust it again.",

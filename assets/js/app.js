@@ -2119,10 +2119,10 @@
       if (!h.bait) { status("Tiada halaman dapat dijana. " + gagal.map((g) => g.nama + ": " + g.sebab).join("; ")); butang.disabled = false; return; }
       const blob = new Blob([h.bait], { type: "application/pdf" }), url = URL.createObjectURL(blob);
       openInfo({ title: "Laporan Penuh · " + h.halaman + " halaman · " + dkSaiz(blob.size), body: (gagal.length ? '<div class="lp-gagal" role="alert"><b>Laporan ini tidak lengkap. Fail berikut tidak dapat dimasukkan:</b><ul>' + gagal.map((g) => "<li>" + esc(g.nama) + ": " + esc(g.sebab) + "</li>").join("") + "</ul></div>" : "") +
-        '<div class="dk-bingkai"><iframe title="Laporan Penuh" src="' + url + '"></iframe></div><p class="small muted">Nama fail: ' + esc(lpNama(o)) + ".pdf</p>",
+        pdfBingkai(url, "Laporan Penuh") + '<p class="small muted">Nama fail: ' + esc(lpNama(o)) + ".pdf</p>",
         actions: btn("Kembali", "sb-penuh", "", ' data-id="' + esc(id) + '"') + " " + btn("Muat turun PDF", "lp-turun", "primary") + " " });
       LP.url = url; LP.nama = lpNama(o) + ".pdf";
-      modal.classList.add("modal-slip"); setTimeout(() => modal.addEventListener("close", () => { modal.classList.remove("modal-slip"); setTimeout(() => URL.revokeObjectURL(url), 3000); if (LP.url === url) LP.url = ""; }, { once: true }), 0);
+      modal.classList.add("modal-slip"); setTimeout(() => { modal.addEventListener("close", () => { modal.classList.remove("modal-slip"); setTimeout(() => URL.revokeObjectURL(url), 3000); if (LP.url === url) LP.url = ""; }, { once: true }); pdfTelefon(blob); }, 0);
     } catch (e) { if (st.isConnected) { status(e.message || "Gagal menjana laporan."); butang.disabled = false; } else toast(e.message || "Gagal menjana laporan."); }
   }
   function lpTurun() {
@@ -3003,24 +3003,53 @@
   const dkButangUrus = (d) => (d.bolehUbah ? btn("Ubah", "dk-ubah", "", ' data-id="' + esc(d.doc_id) + '"') + " " + (d.tersembunyi ? "" : btn("Sorok", "dk-sorok", "", ' data-id="' + esc(d.doc_id) + '"')) + " " : "") +
     (d.tersembunyi && DK.bolehPaparSemula ? btn("Papar semula", "dk-sorok", "", ' data-id="' + esc(d.doc_id) + '" data-papar="1"') + " " : "");
   const dkInfo = (d) => '<dl class="dk-info"><dt>Kategori</dt><dd>' + esc(d.kategori) + "</dd><dt>Dipaut kepada</dt><dd>" + esc(dkRujTeks(d)) + "</dd>" + (d.nama_fail ? "<dt>Fail</dt><dd>" + esc(d.nama_fail) + (d.saiz_bait ? " · " + dkSaiz(d.saiz_bait) : "") + "</dd>" : "") + "<dt>Ditambah oleh</dt><dd>" + esc(namaPapar(d.oleh || "—")) + " · " + esc(dkTarikh(d.created_at)) + "</dd>" + (d.catatan ? "<dt>Catatan</dt><dd>" + esc(d.catatan).replace(/\n/g, "<br>") + "</dd>" : "") + "</dl>";
+  /* PDF di telefon (18/12/2026, pemilik): Safari iPhone hanya memaparkan halaman 1 dalam iframe (Android langsung tidak), jadi halaman dilukis dengan PDF.js.
+   * Komputer kekal guna pelihat PDF pelayar. Halaman dilukis bila hampir kelihatan dan dilepaskan bila jauh, supaya PDF panjang tidak memenuhi memori telefon. */
+  const pdfBingkai = (url, tajuk) => (rsTelefon() ? '<div class="pdf-telefon" data-url="' + esc(url) + '" data-tajuk="' + esc(tajuk) + '"><p class="muted" role="status">Memuatkan PDF…</p></div>' : '<div class="dk-bingkai"><iframe src="' + esc(url) + '" title="' + esc(tajuk) + '"></iframe></div>');
+  async function pdfTelefon(blob) {
+    const el = modal.querySelector(".pdf-telefon"); if (!el) return;
+    let pdf = null, tugas = null;
+    try {
+      const L = await import("./pdfjs/pdf.min.mjs"); L.GlobalWorkerOptions.workerSrc = "assets/js/pdfjs/pdf.worker.min.mjs";
+      tugas = L.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false, useSystemFonts: true }); pdf = await tugas.promise;
+      const p1 = (await pdf.getPage(1)).getViewport({ scale: 1 });
+      if (!el.isConnected) { tugas.destroy(); return; }
+      el.innerHTML = Array.from({ length: pdf.numPages }, (_, i) => '<div class="pdf-hal" data-hal="' + (i + 1) + '" role="img" aria-label="Halaman ' + (i + 1) + '" style="aspect-ratio:' + p1.width + " / " + p1.height + '"><span class="im-no tnum">' + (i + 1) + " / " + pdf.numPages + "</span></div>").join("");
+    } catch (e) { // pelayar lama: kembali kepada pelihat pelayar
+      if (tugas) tugas.destroy(); if (el.isConnected) el.outerHTML = '<div class="dk-bingkai"><iframe src="' + esc(el.dataset.url) + '" title="' + esc(el.dataset.tajuk) + '"></iframe></div>'; return;
+    }
+    const lukis = async (h) => {
+      if (h._sibuk || h.querySelector("canvas")) return; h._sibuk = true;
+      const k = document.createElement("canvas");
+      try {
+        const p = await pdf.getPage(+h.dataset.hal), a = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: h.clientWidth * Math.min(3, Math.max(2, window.devicePixelRatio || 1)) / a.width });
+        h.style.aspectRatio = a.width + " / " + a.height; k.width = Math.round(v.width); k.height = Math.round(v.height);
+        await p.render({ canvasContext: k.getContext("2d"), viewport: v }).promise; p.cleanup();
+        if (h._nampak) h.prepend(k); else k.width = 0;
+      } catch (e) { if (h.isConnected && !h.querySelector(".pdf-ralat")) h.insertAdjacentHTML("beforeend", '<p class="pdf-ralat small muted">Halaman ini tidak dapat dipapar. Guna Buka di tab baharu.</p>'); } finally { h._sibuk = false; }
+    };
+    const io = new IntersectionObserver((l) => l.forEach((x) => { const h = x.target; h._nampak = x.isIntersecting; if (h._nampak) lukis(h); else { const k = h.querySelector("canvas"); if (k) { k.width = 0; k.remove(); } } }), { root: el, rootMargin: "900px 0px" });
+    el.querySelectorAll(".pdf-hal").forEach((h) => io.observe(h));
+    modal.addEventListener("close", () => { if (el.isConnected && modal.open) return; io.disconnect(); tugas.destroy(); }, { once: true });
+  }
   /** PDF: dimuat dari Drive app (mod sebenar) atau dari memori (pratonton), dipapar dalam pelihat PDF pelayar. */
   async function dkLihatPdf(d) {
     const tajuk = d.doc_id + " · " + d.tajuk;
     openInfo({ title: tajuk, body: '<p class="muted" role="status">Memuatkan PDF…</p>' });
-    let url = d._blob || "", bebas = false;
+    let url = d._blob || "", bebas = false, blob = null;
     if (!url) {
       try {
         const o = await LIVE.api("docs.file", { doc_id: d.doc_id });
         if (o.mime !== "application/pdf" || !/^[A-Za-z0-9+/=]+$/.test(o.data)) throw new Error("Data fail tidak sah.");
-        url = URL.createObjectURL(new Blob([Uint8Array.from(atob(o.data), (c) => c.charCodeAt(0))], { type: "application/pdf" })); bebas = true;
+        blob = new Blob([Uint8Array.from(atob(o.data), (c) => c.charCodeAt(0))], { type: "application/pdf" }); url = URL.createObjectURL(blob); bebas = true;
       } catch (e) { openInfo({ title: tajuk, body: note(e.message), actions: dkButangUrus(d) }); return; }
     }
     if (!modal.open) { if (bebas) URL.revokeObjectURL(url); return; }
     const nama = d.nama_fail || "dokumen.pdf";
-    openInfo({ title: tajuk, body: '<div class="dk-bingkai"><iframe src="' + esc(url) + '" title="' + esc(d.tajuk) + '"></iframe></div>' + dkInfo(d),
+    openInfo({ title: tajuk, body: (blob ? pdfBingkai(url, d.tajuk) : '<div class="dk-bingkai"><iframe src="' + esc(url) + '" title="' + esc(d.tajuk) + '"></iframe></div>') + dkInfo(d),
       actions: dkButangUrus(d) + '<a class="btn" href="' + esc(url) + '" download="' + esc(nama) + '">Muat turun</a> <a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener">Buka di tab baharu ↗</a> ' });
     modal.classList.add("modal-slip");
-    setTimeout(() => modal.addEventListener("close", () => { modal.classList.remove("modal-slip"); if (bebas) setTimeout(() => URL.revokeObjectURL(url), 60000); }, { once: true }), 0); // selepas acara close daripada modal "Memuatkan"
+    setTimeout(() => { modal.addEventListener("close", () => { modal.classList.remove("modal-slip"); if (bebas) setTimeout(() => URL.revokeObjectURL(url), 60000); }, { once: true }); if (blob) pdfTelefon(blob); }, 0); // selepas acara close daripada modal "Memuatkan"
   }
 
   function dkSorok(id, papar) {
@@ -3298,10 +3327,10 @@
       if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(o.mime) || !/^[A-Za-z0-9+/=]+$/.test(o.data)) throw new Error("Data fail tidak sah.");
       if (!modal.open) return;
       if (o.mime === "application/pdf") {
-        const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(o.data), (c) => c.charCodeAt(0))], { type: "application/pdf" }));
-        openInfo({ title: tajuk, body: '<div class="dk-bingkai"><iframe src="' + esc(url) + '" title="' + esc(o.nama) + '"></iframe></div>', actions: '<a class="btn" href="' + esc(url) + '" download="' + esc(o.nama) + '">Muat turun</a> ' });
+        const blob = new Blob([Uint8Array.from(atob(o.data), (c) => c.charCodeAt(0))], { type: "application/pdf" }), url = URL.createObjectURL(blob);
+        openInfo({ title: tajuk, body: pdfBingkai(url, o.nama), actions: '<a class="btn" href="' + esc(url) + '" download="' + esc(o.nama) + '">Muat turun</a> ' });
         modal.classList.add("modal-slip");
-        setTimeout(() => modal.addEventListener("close", () => { modal.classList.remove("modal-slip"); setTimeout(() => URL.revokeObjectURL(url), 60000); }, { once: true }), 0);
+        setTimeout(() => { modal.addEventListener("close", () => { modal.classList.remove("modal-slip"); setTimeout(() => URL.revokeObjectURL(url), 60000); }, { once: true }); pdfTelefon(blob); }, 0);
       } else {
         openInfo({ title: tajuk, body: '<img class="foto-penuh" src="data:' + o.mime + ";base64," + o.data + '" alt="' + esc(o.nama) + '">' + (x && x.catatan ? '<p class="small muted">' + esc(x.catatan) + "</p>" : "") });
         modal.classList.add("modal-slip"); setTimeout(() => modal.addEventListener("close", () => modal.classList.remove("modal-slip"), { once: true }), 0);
