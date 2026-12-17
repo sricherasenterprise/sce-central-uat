@@ -1451,6 +1451,10 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
 .im-kanta.kanan { left: auto; right: 8px; }
 .im-kanta[hidden] { display: none; }
 .im-alat { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.im-hal { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.im-no { position: absolute; left: 6px; bottom: 6px; min-width: 24px; padding: 2px 6px; border-radius: 12px; background: var(--teal-solid); color: #fff; font-size: 12px; font-weight: 600; text-align: center; }
+.im-semak { position: absolute; left: 0; right: 0; bottom: 36px; padding: 3px 4px; background: var(--bad-solid); color: #fff; font-size: 12px; font-weight: 600; text-align: center; }
+.im .suara-bahasa button:disabled { opacity: .5; cursor: default; }
 .im-hasil { display: grid; place-items: center; padding: 12px; background: var(--surface-sunk); border-radius: var(--r-sm); }
 .im-hasil canvas { max-width: 100%; max-height: 58vh; box-shadow: var(--shadow-float); }
 

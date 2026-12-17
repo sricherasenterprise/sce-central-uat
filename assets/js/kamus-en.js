@@ -162,8 +162,10 @@ window.SCE_KAMUS_EN = {
   "Ditanda oleh": "Marked by", "Tidak perlu PDF (kira sebagai lengkap)": "No PDF needed (count as complete)", "Ditanda lengkap tanpa PDF.": "Marked complete without a PDF.", "Tanda dibatalkan.": "Mark removed.",
   "Seret PDF ke baris yang betul, atau tekan + PDF. Jika bahan itu tidak perlukan PDF, tandakan kotaknya.": "Drag a PDF onto the right row, or press + PDF. If the item does not need a PDF, tick its box.",
   /* Imbas keratan akhbar */
-  "Imbas": "Scan", "Imbas Keratan Akhbar": "Scan Newspaper Clipping", "Tambah halaman lain, atau simpan sebagai satu PDF.": "Add another page, or save as one PDF.",
-  "Letak kertas keratan di atas permukaan yang rata dan terang, kemudian ambil gambar seluruh kertas.": "Place the clipping sheet on a flat, well-lit surface, then photograph the whole sheet.", "Pilih gambar": "Choose photos",
+  "Imbas": "Scan", "Imbas Keratan Akhbar": "Scan Newspaper Clipping", "Satu halaman": "Single page", "Banyak halaman": "Multiple pages", "Semak tepi": "Check edges",
+  "Semua halaman disimpan sebagai satu PDF. Tekan gambar untuk laras tepi atau rupa.": "All pages are saved as one PDF. Tap a photo to adjust its edges or look.", "Halaman sedia untuk disimpan sebagai PDF. Tekan gambar untuk laras semula.": "The page is ready to save as a PDF. Tap the photo to adjust it again.",
+  "Pilih semua gambar sekali gus, atau ambil satu demi satu. Latar dibuang automatik dan semuanya menjadi satu PDF.": "Choose all photos at once, or take them one by one. Backgrounds are removed automatically and everything becomes one PDF.", "Ambil satu gambar, laras tepinya, kemudian simpan sebagai PDF.": "Take one photo, adjust its edges, then save it as a PDF.",
+  "Pilih Banyak halaman untuk lebih daripada satu gambar.": "Choose Multiple pages for more than one photo.", "Maksimum 15 halaman untuk satu PDF.": "Maximum 15 pages per PDF.", "Pilih gambar": "Choose photos",
   "Kembali ke fail": "Back to file", "Laras tepi kertas": "Adjust paper edges", "Tepi kertas dijumpai. Laras bulatan jika belum tepat.": "Paper edges found. Adjust the circles if needed.", "Tepi kertas tidak jelas. Seret bulatan ke empat sudut kertas.": "Paper edges are unclear. Drag the circles to the four corners of the paper.",
   "Cari tepi semula": "Find edges again", "Seluruh gambar": "Whole photo", "Batal gambar ini": "Discard this photo", "Memproses…": "Processing…", "Semak halaman": "Check page", "Hitam putih": "Black and white", "Putar": "Rotate", "Laras semula": "Adjust again", "Guna halaman ini": "Use this page",
   "Simpan PDF": "Save PDF", "Menyimpan PDF…": "Saving PDF…", "Keratan akhbar disimpan sebagai PDF.": "Newspaper clipping saved as PDF.", "PDF melebihi 5 MB. Buang satu halaman dan cuba lagi.": "The PDF is over 5 MB. Remove a page and try again.", "Untuk fail PDF, guna butang + PDF dalam fail signboard.": "For PDF files, use the + PDF button in the signboard file.",
@@ -391,6 +393,7 @@ window.SCE_KAMUS_EN = {
   const BULAN = { Januari: "January", Februari: "February", Mac: "March", April: "April", Mei: "May", Jun: "June", Julai: "July", Ogos: "August", September: "September", Oktober: "October", November: "November", Disember: "December" };
   const UNIT = { fail: "files", projek: "projects", dokumen: "documents", tugasan: "tasks", rekod: "records", order: "orders", akaun: "accounts", program: "programs", slip: "payslips", quotation: "quotations" };
   window.SCE_POLA_EN = [
+    [/^Memproses gambar… tinggal (\d+)$/, "Processing photos… $1 left"],
     [/^(\d+) resit$/, "$1 receipts"],
     [/^Ditanda oleh (.+)$/, "Marked by $1"],
     [/^Buang fail (SGN-[\d-]+)$/, "Delete file $1"],

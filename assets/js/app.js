@@ -1610,10 +1610,10 @@
   /* ========== Imbas keratan akhbar (17/12/2026, pemilik) ==========
    * Gambar → potong empat sudut kertas (dicari automatik, boleh dilaras) → luruskan + cerahkan → halaman PDF A4 → Documents "Keratan Akhbar".
    * Semua pemprosesan dalam pelayar (imbas.js, pdf-lib). IM kekal jika tetingkap tertutup, supaya halaman yang sudah diimbas tidak hilang. */
-  const IM_MAKS = 6, IM_GAYA = [["dokumen", "Dokumen"], ["hitam", "Hitam putih"], ["asal", "Asal"]];
-  let IM = null; // { id, hal: [{ jpg, w, h, a4 }], giliran: [File], kini: { kanvas, img, q, gaya, hasil }, resit: imbasan resit, siap() }
+  const IM_MAKS = 15, IM_GAYA = [["dokumen", "Dokumen"], ["hitam", "Hitam putih"], ["asal", "Asal"]];
+  let IM = null; // { id, banyak, hal: [{ jpg, kecil, w, h, a4, g, q, gaya, semak }], giliran: [File], kini: { kanvas, img, q, gaya, hasil }, resit: imbasan resit, siap() }
   const imPilihHtml = () => (rsTelefon() ? '<label class="btn primary">' + icon("kamera") + '<b>Ambil gambar</b><input type="file" class="sr" data-rs-fail accept="image/*" capture="environment"></label>' : "") +
-    '<label class="btn">' + icon("muatnaik") + '<b>Pilih gambar</b><input type="file" class="sr" data-rs-fail accept="image/*" multiple></label>';
+    '<label class="btn">' + icon("muatnaik") + '<b>Pilih gambar</b><input type="file" class="sr" data-rs-fail accept="image/*"' + (IM.banyak ? " multiple" : "") + "></label>";
   function imModal(tajuk, body, actions) { openInfo({ title: tajuk, body: body, actions: actions }); modal.querySelector(".modal-body").classList.add("im");
     const r = IM; if (r && r.resit) setTimeout(() => modal.addEventListener("close", () => setTimeout(() => { if (IM === r && !modal.open) r.siap(true); }, 0), { once: true }), 0); // ditutup di tengah jalan: isian resit tidak hilang
   }
@@ -1621,33 +1621,75 @@
   async function imMula(id) {
     if (!LD.order || !LD.order.some((x) => x.id === id)) return;
     try { await muatSkrip("imbas.js"); } catch (e) { toast(e.message); return; }
-    if (!IM || IM.resit || IM.id !== id) IM = { id: id, hal: [], giliran: [], kini: null };
-    IM.giliran = []; IM.kini = null; imSenarai();
+    if (!IM || IM.resit || IM.id !== id) IM = { id: id, banyak: true, hal: [], giliran: [], kini: null };
+    IM.sunting = null; if (!IM.sibuk) { IM.kini = null; if (!IM.banyak) IM.giliran = []; }
+    imSenarai(); if (IM.giliran.length && !IM.sibuk) imAuto(); // sambung giliran yang tergendala
   }
-  /** Langkah 1 dan 4: halaman yang sudah diimbas, tajuk dan simpan. */
+  const imHalHtml = () => IM.hal.map((h, i) => '<li class="rs-hal"><button type="button" class="im-hal" data-im-laras="' + i + '" aria-label="Laras halaman ' + (i + 1) + '"><img src="' + h.kecil + '" alt="Halaman ' + (i + 1) + '"><span class="im-no">' + (i + 1) + "</span>" + (h.semak ? '<span class="im-semak">Semak tepi</span>' : "") + '</button><button type="button" class="icon-btn" data-im-buang="' + i + '" aria-label="Buang halaman ' + (i + 1) + '">' + icon("close") + "</button></li>").join("");
+  const imStatus = () => (IM.sibuk ? "Memproses gambar… tinggal " + (IM.giliran.length + 1) : "");
+  /** Langkah 1 dan 4: pilihan Satu / Banyak, halaman yang sudah diimbas, tajuk dan simpan. */
   function imSenarai() {
-    const o = LD.order.find((x) => x.id === IM.id), n = IM.hal.length;
-    imModal("Imbas Keratan Akhbar", '<p class="small muted">' + (n ? "Tambah halaman lain, atau simpan sebagai satu PDF." : "Letak kertas keratan di atas permukaan yang rata dan terang, kemudian ambil gambar seluruh kertas.") + "</p>" +
-      (n ? '<ul class="rs-halaman">' + IM.hal.map((h, i) => '<li class="rs-hal"><img src="' + h.jpg + '" alt="Halaman ' + (i + 1) + '"><button type="button" class="icon-btn" data-im-buang="' + i + '" aria-label="Buang halaman ' + (i + 1) + '">' + icon("close") + "</button></li>").join("") + "</ul>" : "") +
-      '<div class="rs-tambah">' + imPilihHtml() + "</div>" +
-      (n ? '<div class="field" style="margin-top:16px"><label for="im-tajuk">Tajuk dokumen</label><input id="im-tajuk" type="text" maxlength="150" value="' + esc(IM.tajuk || sbTajukDok(o, "Keratan Akhbar")) + '"></div>' : ""),
-      '<button type="button" class="btn" id="im-kembali">Kembali ke fail</button> ' + (n ? '<button type="button" class="btn primary" id="im-simpan">Simpan PDF</button> ' : ""));
+    const o = LD.order.find((x) => x.id === IM.id), n = IM.hal.length, b = IM.banyak, kunci = IM.sibuk ? " disabled" : "";
+    imModal("Imbas Keratan Akhbar", '<div class="im-alat"><div class="suara-bahasa" role="group" aria-label="Cara imbas">' + [["", "Satu halaman"], ["1", "Banyak halaman"]].map(([k, t]) => '<button type="button" data-im-cara="' + k + '" aria-pressed="' + (!!k === !!b) + '"' + (IM.sibuk || (!k && n > 1) ? " disabled" : "") + "><span>" + t + "</span></button>").join("") + "</div>" + (b ? '<span class="small muted tnum im-kira">' + n + " / " + IM_MAKS + "</span>" : "") + "</div>" +
+      '<p class="small muted">' + (n ? (b ? "Semua halaman disimpan sebagai satu PDF. Tekan gambar untuk laras tepi atau rupa." : "Halaman sedia untuk disimpan sebagai PDF. Tekan gambar untuk laras semula.") : b ? "Pilih semua gambar sekali gus, atau ambil satu demi satu. Latar dibuang automatik dan semuanya menjadi satu PDF." : "Ambil satu gambar, laras tepinya, kemudian simpan sebagai PDF.") + "</p>" +
+      '<p class="rs-baca sibuk im-status" role="status"' + (IM.sibuk ? "" : " hidden") + ">" + imStatus() + "</p>" + '<ul class="rs-halaman">' + imHalHtml() + "</ul>" +
+      (IM.sibuk || n >= (b ? IM_MAKS : 1) ? "" : '<div class="rs-tambah">' + imPilihHtml() + "</div>") +
+      (n && !IM.sibuk ? '<div class="field" style="margin-top:16px"><label for="im-tajuk">Tajuk dokumen</label><input id="im-tajuk" type="text" maxlength="150" value="' + esc(IM.tajuk || sbTajukDok(o, "Keratan Akhbar")) + '"></div>' : ""),
+      '<button type="button" class="btn" id="im-kembali">Kembali ke fail</button> ' + (n ? '<button type="button" class="btn primary" id="im-simpan"' + kunci + ">Simpan PDF</button> " : ""));
     const body = modal.querySelector(".im");
     rsDengarFail(body, (l) => {
-      const g = l.filter((x) => !/pdf/i.test(x.type)); if (g.length < l.length) toast("Untuk fail PDF, guna butang + PDF dalam fail signboard.");
-      const muat = IM_MAKS - IM.hal.length; if (g.length > muat) toast("Maksimum " + IM_MAKS + " halaman untuk satu PDF.");
-      IM.giliran = g.slice(0, Math.max(0, muat)); if (IM.giliran.length) imSeterusnya();
+      if (IM.sibuk) return;
+      const g = l.filter((x) => !/pdf/i.test(x.type)), muat = (IM.banyak ? IM_MAKS : 1) - IM.hal.length; if (g.length < l.length) toast("Untuk fail PDF, guna butang + PDF dalam fail signboard.");
+      if (g.length > muat) toast(IM.banyak ? "Maksimum " + IM_MAKS + " halaman untuk satu PDF." : "Pilih Banyak halaman untuk lebih daripada satu gambar.");
+      IM.giliran = g.slice(0, Math.max(0, muat)); if (!IM.giliran.length) return;
+      if (IM.banyak) imAuto(); else imSeterusnya();
     });
     const t = modal.querySelector("#im-tajuk"); if (t) t.addEventListener("input", () => { IM.tajuk = t.value; });
-    body.addEventListener("click", (ev) => { const x = ev.target.closest("[data-im-buang]"); if (x && window.confirm("Buang halaman ini?")) { IM.hal.splice(+x.dataset.imBuang, 1); imSenarai(); } });
+    body.addEventListener("click", (ev) => {
+      const c = ev.target.closest("[data-im-cara]"); if (c) { IM.banyak = !!c.dataset.imCara; imSenarai(); return; }
+      if (IM.sibuk) return;
+      const x = ev.target.closest("[data-im-buang]"), l = ev.target.closest("[data-im-laras]");
+      if (x) { if (window.confirm("Buang halaman ini?")) { IM.hal.splice(+x.dataset.imBuang, 1); imSenarai(); } } else if (l) imLaras(+l.dataset.imLaras);
+    });
     imKlik("#im-kembali", () => openLiveOrder(IM.id)); imKlik("#im-simpan", (ev) => imSimpan(ev.currentTarget));
+  }
+  async function imMuat(g) {
+    const url = await fotoMampat(g, 2800, .93), im = await new Promise((ok, x) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => x(new Error("Fail bukan gambar yang boleh dibaca.")); i.src = url; });
+    const k = document.createElement("canvas"); k.width = im.width; k.height = im.height; const c = k.getContext("2d", { willReadFrequently: true }); c.drawImage(im, 0, 0);
+    return { g: g, kanvas: k, img: { data: c.getImageData(0, 0, k.width, k.height).data, w: k.width, h: k.height }, q: null, gaya: "dokumen", putar: 0 };
+  }
+  function imKanvas(h) { const k = document.createElement("canvas"); k.width = h.w; k.height = h.h; k.getContext("2d").putImageData(new ImageData(h.data, h.w, h.h), 0, 0); return k; }
+  /** Kanvas siap → JPEG (bawah ~0.8 MB) + gambar kecil untuk senarai. Gambar asal (g) dan sudut disimpan supaya halaman boleh dilaras semula. */
+  function imHalaman(x, k) {
+    let jpg = ""; for (const m of [.85, .75, .65, .55, .45]) { jpg = k.toDataURL("image/jpeg", m); if (jpg.length * .75 < 8e5) break; }
+    const s = Math.min(1, 420 / k.height), t = document.createElement("canvas"); t.width = Math.max(1, Math.round(k.width * s)); t.height = Math.round(k.height * s); const c = t.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(k, 0, 0, t.width, t.height);
+    return { jpg: jpg, kecil: t.toDataURL("image/jpeg", .8), w: k.width, h: k.height, a4: x.lurus.a4, g: x.g, q: x.q, gaya: x.gaya };
+  }
+  /** Banyak halaman: setiap gambar dipotong dan dicerahkan sendiri. Tepi tidak jelas = seluruh gambar dikekalkan dan ditanda "Semak tepi". */
+  async function imAuto() {
+    const r = IM; r.sibuk = true; imSenarai();
+    while (r.giliran.length) {
+      const g = r.giliran.shift();
+      const st = IM === r && modal.querySelector(".im-status"); if (st) st.textContent = imStatus();
+      try {
+        const x = await imMuat(g); await new Promise((ok) => setTimeout(ok, 20)); // beri peluang skrin dikemas kini
+        if (IM !== r) { r.giliran.unshift(g); break; } // imbasan lain dibuka; disambung bila skrin ini dibuka semula
+        r.kini = x; imCari(); if (!x.jumpa) x.q = imPenuh(x.kanvas);
+        x.lurus = imLurus(x.q); const k = imKanvas(window.SCE_IMBAS.tapis(x.lurus, x.gaya)), h = imHalaman(x, k); h.semak = !x.jumpa; r.hal.push(h); r.kini = null;
+        x.kanvas.width = k.width = 0; // lepaskan memori telefon
+        const ul = modal.querySelector(".im .rs-halaman"), n = modal.querySelector(".im-kira"); if (ul && n) { ul.innerHTML = imHalHtml(); n.textContent = r.hal.length + " / " + IM_MAKS; }
+      } catch (e) { toast(e.message || "Gambar tidak dapat dibaca."); }
+    }
+    r.sibuk = false; if (IM === r && modal.open && modal.querySelector(".im-status")) imSenarai();
+  }
+  async function imLaras(i) {
+    const r = IM, h = r.hal[i]; if (!h || r.memuat) return; r.memuat = true;
+    try { const x = await imMuat(h.g); if (IM !== r || !modal.open || !modal.querySelector(".im-status")) return; x.q = h.q; x.gaya = h.gaya; x.jumpa = !h.semak; r.kini = x; r.sunting = i; imPotong(); } catch (e) { toast(e.message); } finally { r.memuat = false; }
   }
   async function imSeterusnya() {
     const g = IM.giliran.shift(); if (!g) { IM.kini = null; if (IM.resit) IM.siap(); else imSenarai(); return; }
     try {
-      const url = await fotoMampat(g, 2800, .93), im = await new Promise((ok, x) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => x(new Error("Fail bukan gambar yang boleh dibaca.")); i.src = url; });
-      const k = document.createElement("canvas"); k.width = im.width; k.height = im.height; const c = k.getContext("2d", { willReadFrequently: true }); c.drawImage(im, 0, 0);
-      IM.kini = { kanvas: k, img: { data: c.getImageData(0, 0, k.width, k.height).data, w: k.width, h: k.height }, q: null, gaya: "dokumen" };
+      const r = IM, x = await imMuat(g); if (IM !== r) return; r.kini = x;
       imCari(); imPotong();
     } catch (e) { toast(e.message || "Gambar tidak dapat dibaca."); imSeterusnya(); }
   }
@@ -1666,11 +1708,11 @@
   }
   /** Langkah 2: laras empat sudut (atau tengah sisi) pada kertas. */
   function imPotong() {
-    const x = IM.kini, K = x.kanvas, nama = ["Sudut kiri atas", "Sudut kanan atas", "Sudut kanan bawah", "Sudut kiri bawah"];
+    const x = IM.kini, K = x.kanvas, edit = IM.sunting != null, nama = ["Sudut kiri atas", "Sudut kanan atas", "Sudut kanan bawah", "Sudut kiri bawah"];
     imModal("Laras tepi kertas", '<p class="small muted" role="status">' + (x.jumpa ? "Tepi kertas dijumpai. Laras bulatan jika belum tepat." : "Tepi kertas tidak jelas. Seret bulatan ke empat sudut kertas.") + '</p><div class="im-potong"><div class="im-bingkai"><svg viewBox="0 0 ' + K.width + " " + K.height + '" preserveAspectRatio="none" aria-hidden="true"><path class="im-luar"></path><polygon></polygon></svg>' +
       nama.map((n, i) => '<span class="im-sisi" data-s="' + i + '"></span>').join("") + nama.map((n, i) => '<button type="button" class="im-sudut" data-i="' + i + '" aria-label="' + n + '"></button>').join("") +
       '<canvas class="im-kanta" width="120" height="120" hidden></canvas></div></div><div class="im-alat"><button type="button" class="btn small" id="im-auto">Cari tepi semula</button><button type="button" class="btn small" id="im-penuh">Seluruh gambar</button></div>',
-      '<button type="button" class="btn" id="im-batal">Batal gambar ini</button> <button type="button" class="btn primary" id="im-terus">Seterusnya</button> ');
+      '<button type="button" class="btn" id="im-batal">' + (edit ? "Batal" : "Batal gambar ini") + '</button> <button type="button" class="btn primary" id="im-terus">Seterusnya</button> ');
     const b = modal.querySelector(".im-bingkai"), poli = b.querySelector("polygon"), luar = b.querySelector(".im-luar"), kanta = b.querySelector(".im-kanta");
     K.className = "im-gambar"; b.prepend(K); b.style.aspectRatio = K.width + " / " + K.height; b.style.setProperty("--n", K.width / K.height);
     const had = (v, m) => Math.max(0, Math.min(m, v));
@@ -1702,7 +1744,7 @@
     });
     imKlik("#im-auto", () => { imCari(); if (!x.jumpa) toast("Tepi kertas tidak jelas. Seret bulatan ke empat sudut kertas."); lukis(); });
     imKlik("#im-penuh", () => { x.q = imPenuh(K); lukis(); });
-    imKlik("#im-batal", () => imSeterusnya());
+    imKlik("#im-batal", () => { if (edit) { IM.sunting = null; IM.kini = null; imSenarai(); } else imSeterusnya(); });
     imKlik("#im-terus", (ev) => { const t = ev.currentTarget; t.disabled = true; t.textContent = "Memproses…"; setTimeout(() => { x.lurus = imLurus(x.q); if (t.isConnected) imHasil(); }, 30); });
     lukis();
   }
@@ -1714,18 +1756,29 @@
       '<button type="button" class="btn" id="im-undur">Laras semula</button> <button type="button" class="btn primary" id="im-guna">Guna halaman ini</button> ');
     const tempat = modal.querySelector(".im-hasil");
     const papar = () => {
-      const t = window.SCE_IMBAS.tapis(x.lurus, x.gaya), h = IM.resit && x.gaya !== "asal" ? window.SCE_IMBAS.tajam(t, 1.1) : t, k = document.createElement("canvas"); k.width = h.w; k.height = h.h;
-      k.getContext("2d").putImageData(new ImageData(h.data, h.w, h.h), 0, 0); k.setAttribute("role", "img"); k.setAttribute("aria-label", "Pratonton halaman"); tempat.replaceChildren(k); x.hasil = k;
+      const t = window.SCE_IMBAS.tapis(x.lurus, x.gaya), h = IM.resit && x.gaya !== "asal" ? window.SCE_IMBAS.tajam(t, 1.1) : t, k = imKanvas(h); k.setAttribute("role", "img"); k.setAttribute("aria-label", "Pratonton halaman"); tempat.replaceChildren(k); x.hasil = k;
       modal.querySelectorAll("[data-im-gaya]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.imGaya === x.gaya)));
     };
     modal.querySelectorAll("[data-im-gaya]").forEach((b) => b.addEventListener("click", () => { x.gaya = b.dataset.imGaya; papar(); }));
     imKlik("#im-putar", () => { x.putar++; x.lurus = imLurus(sudut()); papar(); });
     imKlik("#im-undur", () => { x.putar = 0; imPotong(); });
     imKlik("#im-guna", () => {
-      let jpg = ""; for (const m of [.85, .75, .65, .55, .45]) { jpg = x.hasil.toDataURL("image/jpeg", m); if (jpg.length * .75 < 8e5) break; } // 6 halaman kekal di bawah 5 MB
-      IM.hal.push({ jpg: jpg, w: x.hasil.width, h: x.hasil.height, a4: x.lurus.a4 }); imSeterusnya();
+      const h = imHalaman(x, x.hasil); if (IM.sunting != null) { IM.hal[IM.sunting] = h; IM.sunting = null; IM.kini = null; imSenarai(); return; }
+      IM.hal.push(h); imSeterusnya();
     });
     papar();
+  }
+  /** Jumlah halaman mesti muat dalam 5 MB: halaman yang berat dimampatkan semula ikut bahagian masing-masing. */
+  async function imMuatSaiz(hal) {
+    const had = 46e5, berat = (j) => j.length * .75; if (hal.reduce((n, h) => n + berat(h.jpg), 0) <= had) return hal;
+    const out = [];
+    for (const h of hal) {
+      if (berat(h.jpg) <= had / hal.length) { out.push(h); continue; }
+      const i = new Image(); await new Promise((ok, x) => { i.onload = ok; i.onerror = () => x(new Error("Halaman tidak dapat dibaca.")); i.src = h.jpg; });
+      let jpg = h.jpg; for (const [s, m] of [[1, .65], [1, .5], [.85, .5], [.7, .5], [.6, .45]]) { const k = document.createElement("canvas"); k.width = Math.round(h.w * s); k.height = Math.round(h.h * s); k.getContext("2d").drawImage(i, 0, 0, k.width, k.height); jpg = k.toDataURL("image/jpeg", m); k.width = 0; if (berat(jpg) <= had / hal.length) break; }
+      out.push(Object.assign({}, h, { jpg: jpg }));
+    }
+    return out;
   }
   async function imPdf(hal, tajuk) {
     await muatSkrip("pdf-lib.min.js");
@@ -1740,7 +1793,7 @@
     const id = IM.id, o = LD.order.find((x) => x.id === id), tajuk = modal.querySelector("#im-tajuk").value.trim(); if (tajuk.length < 3) { toast("Tajuk wajib (min 3 aksara)."); return; }
     modal.querySelectorAll(".im button, .im input, .modal-foot button").forEach((x) => { x.disabled = true; }); b.textContent = "Menyimpan PDF…";
     try {
-      const data = await imPdf(IM.hal, tajuk); if (data.length * .75 > DK_MAKS_PDF) throw new Error("PDF melebihi 5 MB. Buang satu halaman dan cuba lagi.");
+      const data = await imPdf(await imMuatSaiz(IM.hal), tajuk); if (data.length * .75 > DK_MAKS_PDF) throw new Error("PDF melebihi 5 MB. Buang satu halaman dan cuba lagi.");
       await LIVE.api("docs.save", { doc_id: "", cara: "PDF", tajuk: tajuk, kategori: "Keratan Akhbar", url: "", rujukan_jenis: "PROJEK", rujukan: sbRef(o), catatan: "", no_rujukan: "", data: data, mime: "application/pdf", nama_fail: tajuk + ".pdf" });
     } catch (e) { toast(e.message || "Gagal menyimpan PDF."); if (modal.open && b.isConnected) imSenarai(); return; }
     IM = null; toast("Keratan akhbar disimpan sebagai PDF."); DK.list = null; DK.err = null; dkLoad(); sbSegar(() => openLiveOrder(id));

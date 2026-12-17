@@ -36,21 +36,25 @@
       return out;
     };
     const V1 = puncak(A.kiri, w), V2 = puncak(A.kanan, w), H1 = puncak(A.atas, h), H2 = puncak(A.bawah, h);
+    // Kertas terkeluar dari bingkai: tepi gambar boleh menjadi SATU sisi (sokongan rendah, jadi tepi sebenar sentiasa diutamakan)
+    const B = 0.3, bingkai = (r) => ({ m: 0, r, b: 1 }); V1.push(bingkai(0)); V2.push(bingkai(w)); H1.push(bingkai(0)); H2.push(bingkai(h));
     const silang = (v, g) => { const y = (g.r + g.m * (v.r - v.m * cy - cx)) / (1 - g.m * v.m); return [v.r + v.m * (y - cy), y]; };
     const nilai = (x, y) => (x < 0 || y < 0 || x >= w - .5 || y >= h - .5 ? -1 : p[Math.round(y) * w + Math.round(x)]);
+    /** Median tiga titik di luar sisi: garis cetakan nipis (bingkai biru) tidak dikira sebagai tepi kertas. Titik di luar gambar diabaikan. */
+    const luarSisi = (x, y, nx, ny) => { const a = nilai(x - nx * 3, y - ny * 3); if (a < 0) return a; const b = nilai(x - nx * 6, y - ny * 6), c = nilai(x - nx * 9, y - ny * 9); return b < 0 || c < 0 ? a : Math.max(Math.min(a, b), Math.min(Math.max(a, b), c)); };
     /** Sokongan satu sisi: purata beza dalam − luar (−0.5 hingga 1). Sisi di luar bingkai dikira lemah. */
     const sisi = (a, b) => {
       const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L; let s = 0;
-      for (let k = 1; k < 40; k++) { const x = a[0] + dx * k / 40, y = a[1] + dy * k / 40, i = nilai(x + nx * 3, y + ny * 3), o = nilai(x - nx * 3, y - ny * 3); s += i < 0 || o < 0 ? 0 : Math.max(-.5, Math.min(1, (i - o) / 16)); }
+      for (let k = 1; k < 40; k++) { const x = a[0] + dx * k / 40, y = a[1] + dy * k / 40, i = nilai(x + nx * 3, y + ny * 3), o = luarSisi(x, y, nx, ny); s += i < 0 || o < 0 ? 0 : Math.max(-.5, Math.min(1, (i - o) / 16)); }
       return s / 39;
     };
     let best = null;
     V1.forEach((l) => V2.forEach((r) => { if (r.r - l.r < w * (sempit ? .12 : .3)) return; H1.forEach((t) => H2.forEach((b) => {
-      if (b.r - t.r < h * .25) return;
+      if (b.r - t.r < h * .25 || (l.b || 0) + (r.b || 0) + (t.b || 0) + (b.b || 0) > 1) return;
       const q = [silang(l, t), silang(r, t), silang(r, b), silang(l, b)];
       if (q.some((c) => c[0] < -w * .04 || c[0] > w * 1.04 || c[1] < -h * .04 || c[1] > h * 1.04)) return;
       const luas = Math.abs(q.reduce((s, c, i) => { const e = q[(i + 1) % 4]; return s + c[0] * e[1] - e[0] * c[1]; }, 0)) / 2 / n; if (luas < (sempit ? .05 : .12)) return;
-      const S = [sisi(q[0], q[1]), sisi(q[1], q[2]), sisi(q[2], q[3]), sisi(q[3], q[0])];
+      const S = [t.b ? B : sisi(q[0], q[1]), r.b ? B : sisi(q[1], q[2]), b.b ? B : sisi(q[2], q[3]), l.b ? B : sisi(q[3], q[0])];
       const skor = ((S[0] + S[1] + S[2] + S[3]) / 4 + .6 * Math.min(S[0], S[1], S[2], S[3])) * (.6 + .4 * Math.sqrt(luas));
       if (!best || skor > best.skor) best = { skor, q };
     })); }));
