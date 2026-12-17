@@ -5,7 +5,7 @@
 
   /** Cari kertas putih: garis tepi yang bahagian dalamnya lebih putih daripada luar. null = tidak pasti. Guna imej kecil (~320 px).
    * sempit = resit: kertas boleh jauh lebih sempit daripada bingkai. */
-  function cariTepi(img, sempit) {
+  function cariTepi(img, sempit, keratan) { // keratan = segi empat dalam halaman: empat sisi mesti sebenar
     const w = img.w, h = img.h, d = img.data, n = w * h;
     // "Keputihan" = saluran paling gelap: kertas putih tinggi, kain / meja berwarna rendah
     let p = new Float32Array(n); for (let i = 0; i < n; i++) p[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
@@ -37,7 +37,7 @@
     };
     const V1 = puncak(A.kiri, w), V2 = puncak(A.kanan, w), H1 = puncak(A.atas, h), H2 = puncak(A.bawah, h);
     // Kertas terkeluar dari bingkai: tepi gambar boleh menjadi SATU sisi (sokongan rendah, jadi tepi sebenar sentiasa diutamakan)
-    const B = 0.3, bingkai = (r) => ({ m: 0, r, b: 1 }); V1.push(bingkai(0)); V2.push(bingkai(w)); H1.push(bingkai(0)); H2.push(bingkai(h));
+    const B = 0.3, hadB = keratan ? 0 : 1, bingkai = (r) => ({ m: 0, r, b: 1 }); V1.push(bingkai(0)); V2.push(bingkai(w)); H1.push(bingkai(0)); H2.push(bingkai(h));
     const silang = (v, g) => { const y = (g.r + g.m * (v.r - v.m * cy - cx)) / (1 - g.m * v.m); return [v.r + v.m * (y - cy), y]; };
     const nilai = (x, y) => (x < 0 || y < 0 || x >= w - .5 || y >= h - .5 ? -1 : p[Math.round(y) * w + Math.round(x)]);
     /** Median tiga titik di luar sisi: garis cetakan nipis (bingkai biru) tidak dikira sebagai tepi kertas. Titik di luar gambar diabaikan. */
@@ -48,17 +48,19 @@
       for (let k = 1; k < 40; k++) { const x = a[0] + dx * k / 40, y = a[1] + dy * k / 40, i = nilai(x + nx * 3, y + ny * 3), o = luarSisi(x, y, nx, ny); s += i < 0 || o < 0 ? 0 : Math.max(-.5, Math.min(1, (i - o) / 16)); }
       return s / 39;
     };
-    let best = null;
+    let best = null; const hadSkor = keratan ? .62 : .3;
     V1.forEach((l) => V2.forEach((r) => { if (r.r - l.r < w * (sempit ? .12 : .3)) return; H1.forEach((t) => H2.forEach((b) => {
-      if (b.r - t.r < h * .25 || (l.b || 0) + (r.b || 0) + (t.b || 0) + (b.b || 0) > 1) return;
+      if (b.r - t.r < h * .25 || (l.b || 0) + (r.b || 0) + (t.b || 0) + (b.b || 0) > hadB) return;
       const q = [silang(l, t), silang(r, t), silang(r, b), silang(l, b)];
       if (q.some((c) => c[0] < -w * .04 || c[0] > w * 1.04 || c[1] < -h * .04 || c[1] > h * 1.04)) return;
       const luas = Math.abs(q.reduce((s, c, i) => { const e = q[(i + 1) % 4]; return s + c[0] * e[1] - e[0] * c[1]; }, 0)) / 2 / n; if (luas < (sempit ? .05 : .12)) return;
-      const S = [t.b ? B : sisi(q[0], q[1]), r.b ? B : sisi(q[1], q[2]), b.b ? B : sisi(q[2], q[3]), l.b ? B : sisi(q[3], q[0])];
-      const skor = ((S[0] + S[1] + S[2] + S[3]) / 4 + .6 * Math.min(S[0], S[1], S[2], S[3])) * (.6 + .4 * Math.sqrt(luas));
+      // Henti awal: jika sisi yang tinggal sempurna pun tidak dapat mengatasi calon terbaik
+      const berat = .6 + .4 * Math.sqrt(luas), sasar = best ? best.skor : hadSkor, tepi = [t.b, r.b, b.b, l.b]; let jum = 0, min = 1;
+      for (let i = 0; i < 4; i++) { const v = tepi[i] ? B : sisi(q[i], q[(i + 1) % 4]); jum += v; if (v < min) min = v; if (((jum + 3 - i) / 4 + .6 * min) * berat <= sasar) return; }
+      const skor = (jum / 4 + .6 * min) * berat;
       if (!best || skor > best.skor) best = { skor, q };
     })); }));
-    if (!best || best.skor < .3) return null;
+    if (!best) return null;
     return best.q.map((c) => [Math.max(0, Math.min(w, c[0])), Math.max(0, Math.min(h, c[1]))]);
   }
 
@@ -173,6 +175,76 @@
     return { data: o, w, h, a4: img.a4 };
   }
 
+  /** Kecilkan (purata kotak) kepada lebar w2. */
+  function kecil(img, w2) {
+    const { data: d, w, h } = img, s = w / w2, h2 = Math.max(1, Math.round(h / s)), o = new Uint8ClampedArray(w2 * h2 * 4);
+    for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
+      const x0 = Math.floor(x * s), x1 = Math.max(x0 + 1, Math.min(w, Math.floor((x + 1) * s))), y0 = Math.min(h - 1, Math.floor(y * s)), y1 = Math.max(y0 + 1, Math.min(h, Math.floor((y + 1) * s))); let a = 0, b = 0, c = 0, n = 0;
+      for (let Y = y0; Y < y1; Y++) for (let X = x0; X < x1; X++) { const i = (Y * w + X) * 4; a += d[i]; b += d[i + 1]; c += d[i + 2]; n++; }
+      const i = (y * w2 + x) * 4; o[i] = a / n; o[i + 1] = b / n; o[i + 2] = c / n; o[i + 3] = 255;
+    }
+    return { data: o, w: w2, h: h2 };
+  }
+  /** Sampai empat keratan (segi empat lebih gelap daripada kertas) dalam halaman yang sudah dicerahkan. Sudut 0–1. */
+  function cariKeratan(cerah) {
+    const k = kecil(cerah, Math.max(40, Math.round(cerah.w * 320 / Math.max(cerah.w, cerah.h)))), d = k.data, out = [];
+    for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - Math.max(d[i], d[i + 1], d[i + 2]);
+    for (let n = 0; n < 5; n++) {
+      const q = cariTepi(k, true, true); if (!q) break;
+      // Keratan gelap di sepanjang sisi dalamnya. Garis bingkai cetakan (dalamnya putih) dipadam sahaja dan carian diteruskan
+      const t = []; q.forEach((a, i) => { const b = q[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; for (let j = 4; j < 37; j++) { const x = Math.round(a[0] + dx * j / 40 - dy / l * 6), y = Math.round(a[1] + dy * j / 40 + dx / l * 6); if (x >= 0 && y >= 0 && x < k.w && y < k.h) t.push(d[(y * k.w + x) * 4]); } });
+      t.sort((a, b) => a - b); const isi = t[Math.floor(t.length * .3)] > 14;
+      if (isi) out.push(q.map((p) => [p[0] / k.w, p[1] / k.h]));
+      for (let y = 0; y < k.h; y++) for (let x = 0; x < k.w; x++) if (dalam(q, x, y, 4) && (isi || !dalam(q, x, y, -4))) { const i = (y * k.w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 0; }
+    }
+    return out;
+  }
+  const dalam = (q, x, y, lebih) => q.every((a, i) => { const b = q[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1]; return (dx * (y - a[1]) - dy * (x - a[0])) / (Math.hypot(dx, dy) || 1) >= -lebih; });
+  /**
+   * Buang bayang (18/12/2026, pemilik). Cahaya kertas dianggar setempat: tulisan dan garis nipis ditutup (dilate + erode), jadi yang tinggal hanya kertas dan bayang.
+   * Di bawah keratan, cahaya diambil daripada kertas di sekelilingnya supaya warna surat khabar kekal. Tiada keratan dijumpai dan bukan `semua` = null (guna kaedah biasa).
+   */
+  function buangBayang(img, cerah, semua) {
+    const Q = semua ? [] : cariKeratan(cerah); if (!semua && !Q.length) return null;
+    const k = kecil(img, Math.min(img.w, 260)), w2 = k.w, h2 = k.h, n = w2 * h2, R = 4, mask = new Uint8Array(n), q2 = Q.map((q) => q.map((p) => [p[0] * w2, p[1] * h2]));
+    if (q2.length) for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) if (q2.some((q) => dalam(q, x + .5, y + .5, 3))) mask[y * w2 + x] = 1;
+    const geser = (a, r, maks) => { // penapis maks / min boleh pisah; piksel keratan diabaikan
+      const t = new Float32Array(n), o = new Float32Array(n), kosong = maks ? -1 : 999, f = maks ? Math.max : Math.min;
+      for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { let v = kosong; for (let X = Math.max(0, x - r); X <= Math.min(w2 - 1, x + r); X++) if (!mask[y * w2 + X]) v = f(v, a[y * w2 + X]); t[y * w2 + x] = v; }
+      for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { let v = kosong; for (let Y = Math.max(0, y - r); Y <= Math.min(h2 - 1, y + r); Y++) { const z = t[Y * w2 + x]; if (z !== kosong) v = f(v, z); } o[y * w2 + x] = v; }
+      return o;
+    };
+    const kabur = (a, r) => { for (const [dx, dy] of [[1, 0], [0, 1]]) { const o = new Float32Array(n); for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { let s = 0, c = 0; for (let j = -r; j <= r; j++) { const X = x + dx * j, Y = y + dy * j; if (X >= 0 && Y >= 0 && X < w2 && Y < h2) { s += a[Y * w2 + X]; c++; } } o[y * w2 + x] = s / c; } a = o; } return a; };
+    const L = [], BG = [0, 1, 2].map((m) => {
+      let a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = k.data[i * 4 + m];
+      a = geser(geser(a, R, true), R, false);
+      if (q2.length) { // isi bawah keratan: purata berpemberat jarak daripada kertas di kiri, kanan, atas dan bawah
+        const s = new Float32Array(n), b = new Float32Array(n);
+        const lalu = (mula, langkah, kira) => { for (const arah of [1, -1]) { let v = -1, j = 0; for (let t = 0; t < kira; t++) { const i = mula + langkah * (arah > 0 ? t : kira - 1 - t); if (!mask[i]) { v = a[i]; j = 0; } else if (v >= 0) { j++; s[i] += v / j; b[i] += 1 / j; } } } };
+        for (let y = 0; y < h2; y++) lalu(y * w2, 1, w2); for (let x = 0; x < w2; x++) lalu(x, w2, h2);
+        for (let i = 0; i < n; i++) if (mask[i]) a[i] = b[i] ? s[i] / b[i] : 235;
+        const licin = kabur(kabur(a, 5), 5); for (let i = 0; i < n; i++) if (mask[i]) a[i] = licin[i];
+      }
+      return kabur(a, 1);
+    });
+    for (let i = 0; i < n; i += 7) if (!mask[i]) L.push((BG[0][i] + BG[1][i] + BG[2][i]) / 3);
+    L.sort((a, b) => b - a); const min = (L[Math.floor(L.length * .1)] || 200) * .15;
+    if (semua) { // resit: kawasan sangat gelap ialah cetakan (logo hitam), bukan bayang
+      const P = [0, 1, 2].map((m) => { const z = []; for (let i = 0; i < n; i += 7) z.push(BG[m][i]); z.sort((a, b) => b - a); return z[Math.floor(z.length * .1)] || 200; });
+      for (let i = 0; i < n; i++) { const t = Math.max(0, Math.min(1, ((BG[0][i] / P[0] + BG[1][i] / P[1] + BG[2][i] / P[2]) / 3 - .3) / .1)); if (t < 1) for (let m = 0; m < 3; m++) BG[m][i] = BG[m][i] * t + P[m] * (1 - t); }
+    }
+    const { data: d, w, h } = img, o = new Uint8ClampedArray(d.length);
+    for (let y = 0, i = 0; y < h; y++) {
+      const r = Math.max(0, Math.min(h2 - 1.001, (y + .5) / h * h2 - .5)), r0 = r | 0, fr = r - r0;
+      for (let x = 0; x < w; x++, i += 4) {
+        const c = Math.max(0, Math.min(w2 - 1.001, (x + .5) / w * w2 - .5)), c0 = c | 0, fc = c - c0, j = r0 * w2 + c0;
+        for (let m = 0; m < 3; m++) { const B = BG[m], b = (B[j] * (1 - fc) + B[j + 1] * fc) * (1 - fr) + (B[j + w2] * (1 - fc) + B[j + w2 + 1] * fc) * fr, v = (d[i + m] / Math.max(min, b) - .1) / .82; o[i + m] = v <= 0 ? 0 : v >= 1 ? 255 : v * 255; }
+        o[i + 3] = 255;
+      }
+    }
+    return { data: o, w, h, a4: img.a4 };
+  }
+
   /** Tajamkan (unsharp mask 3×3 pada kecerahan, warna kekal). Beza kecil diabaikan supaya bintik kertas tidak ditonjolkan. */
   function tajam(img, kuat) {
     const { data: d, w, h } = img, n = w * h, Y = new Float32Array(n), o = new Uint8ClampedArray(d);
@@ -185,6 +257,6 @@
     return { data: o, w, h, a4: img.a4 };
   }
 
-  global.SCE_IMBAS = { cariTepi, halusi, saizHasil, luruskan, tapis, tajam };
+  global.SCE_IMBAS = { cariTepi, halusi, saizHasil, luruskan, tapis, tajam, cariKeratan, buangBayang };
   if (typeof module !== "undefined" && module.exports) module.exports = global.SCE_IMBAS;
 })(typeof window !== "undefined" ? window : globalThis);

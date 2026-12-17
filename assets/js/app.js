@@ -1675,7 +1675,7 @@
         const x = await imMuat(g); await new Promise((ok) => setTimeout(ok, 20)); // beri peluang skrin dikemas kini
         if (IM !== r) { r.giliran.unshift(g); break; } // imbasan lain dibuka; disambung bila skrin ini dibuka semula
         r.kini = x; imCari(); if (!x.jumpa) x.q = imPenuh(x.kanvas);
-        x.lurus = imLurus(x.q); const k = imKanvas(window.SCE_IMBAS.tapis(x.lurus, x.gaya)), h = imHalaman(x, k); h.semak = !x.jumpa; r.hal.push(h); r.kini = null;
+        x.lurus = imLurus(x.q); const k = imKanvas(imRupa(x.lurus, x.gaya)), h = imHalaman(x, k); h.semak = !x.jumpa; r.hal.push(h); r.kini = null;
         x.kanvas.width = k.width = 0; // lepaskan memori telefon
         const ul = modal.querySelector(".im .rs-halaman"), n = modal.querySelector(".im-kira"); if (ul && n) { ul.innerHTML = imHalHtml(); n.textContent = r.hal.length + " / " + IM_MAKS; }
       } catch (e) { toast(e.message || "Gambar tidak dapat dibaca."); }
@@ -1748,6 +1748,12 @@
     imKlik("#im-terus", (ev) => { const t = ev.currentTarget; t.disabled = true; t.textContent = "Memproses…"; setTimeout(() => { x.lurus = imLurus(x.q); if (t.isConnected) imHasil(); }, 30); });
     lukis();
   }
+  /** Rupa halaman: cerahkan, buang bayang (gagal kenal keratan = kaedah biasa), kemudian tajamkan resit. */
+  function imRupa(lurus, gaya) {
+    const I = window.SCE_IMBAS; if (gaya === "asal") return lurus;
+    const cerah = I.tapis(lurus, "dokumen"), b = I.buangBayang(lurus, cerah, !!IM.resit), t = gaya === "hitam" ? I.tapis(b || lurus, "hitam") : b || cerah;
+    return IM.resit ? I.tajam(t, 1.1) : t;
+  }
   const imLurus = (q) => (IM.resit ? window.SCE_IMBAS.luruskan(IM.kini.img, q, 2600, true) : window.SCE_IMBAS.luruskan(IM.kini.img, q, 2000));
   /** Langkah 3: pilih rupa (Dokumen / Hitam putih / Asal), putar, kemudian guna halaman. */
   function imHasil() {
@@ -1756,7 +1762,7 @@
       '<button type="button" class="btn" id="im-undur">Laras semula</button> <button type="button" class="btn primary" id="im-guna">Guna halaman ini</button> ');
     const tempat = modal.querySelector(".im-hasil");
     const papar = () => {
-      const t = window.SCE_IMBAS.tapis(x.lurus, x.gaya), h = IM.resit && x.gaya !== "asal" ? window.SCE_IMBAS.tajam(t, 1.1) : t, k = imKanvas(h); k.setAttribute("role", "img"); k.setAttribute("aria-label", "Pratonton halaman"); tempat.replaceChildren(k); x.hasil = k;
+      const k = imKanvas(imRupa(x.lurus, x.gaya)); k.setAttribute("role", "img"); k.setAttribute("aria-label", "Pratonton halaman"); tempat.replaceChildren(k); x.hasil = k;
       modal.querySelectorAll("[data-im-gaya]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.imGaya === x.gaya)));
     };
     modal.querySelectorAll("[data-im-gaya]").forEach((b) => b.addEventListener("click", () => { x.gaya = b.dataset.imGaya; papar(); }));
