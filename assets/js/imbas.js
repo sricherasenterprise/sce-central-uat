@@ -3,8 +3,9 @@
 (function (global) {
   "use strict";
 
-  /** Cari kertas putih: garis tepi yang bahagian dalamnya lebih putih daripada luar. null = tidak pasti. Guna imej kecil (~320 px). */
-  function cariTepi(img) {
+  /** Cari kertas putih: garis tepi yang bahagian dalamnya lebih putih daripada luar. null = tidak pasti. Guna imej kecil (~320 px).
+   * sempit = resit: kertas boleh jauh lebih sempit daripada bingkai. */
+  function cariTepi(img, sempit) {
     const w = img.w, h = img.h, d = img.data, n = w * h;
     // "Keputihan" = saluran paling gelap: kertas putih tinggi, kain / meja berwarna rendah
     let p = new Float32Array(n); for (let i = 0; i < n; i++) p[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
@@ -44,11 +45,11 @@
       return s / 39;
     };
     let best = null;
-    V1.forEach((l) => V2.forEach((r) => { if (r.r - l.r < w * .3) return; H1.forEach((t) => H2.forEach((b) => {
+    V1.forEach((l) => V2.forEach((r) => { if (r.r - l.r < w * (sempit ? .12 : .3)) return; H1.forEach((t) => H2.forEach((b) => {
       if (b.r - t.r < h * .25) return;
       const q = [silang(l, t), silang(r, t), silang(r, b), silang(l, b)];
       if (q.some((c) => c[0] < -w * .04 || c[0] > w * 1.04 || c[1] < -h * .04 || c[1] > h * 1.04)) return;
-      const luas = Math.abs(q.reduce((s, c, i) => { const e = q[(i + 1) % 4]; return s + c[0] * e[1] - e[0] * c[1]; }, 0)) / 2 / n; if (luas < .12) return;
+      const luas = Math.abs(q.reduce((s, c, i) => { const e = q[(i + 1) % 4]; return s + c[0] * e[1] - e[0] * c[1]; }, 0)) / 2 / n; if (luas < (sempit ? .05 : .12)) return;
       const S = [sisi(q[0], q[1]), sisi(q[1], q[2]), sisi(q[2], q[3]), sisi(q[3], q[0])];
       const skor = ((S[0] + S[1] + S[2] + S[3]) / 4 + .6 * Math.min(S[0], S[1], S[2], S[3])) * (.6 + .4 * Math.sqrt(luas));
       if (!best || skor > best.skor) best = { skor, q };
@@ -57,19 +58,47 @@
     return best.q.map((c) => [Math.max(0, Math.min(w, c[0])), Math.max(0, Math.min(h, c[1]))]);
   }
 
+  /** Halusi empat sisi pada imej yang lebih besar (q dalam piksel imej itu, R = jarak carian). Sisi yang tidak jelas kekal, dan setiap sisi masuk sedikit ke dalam kertas. */
+  function halusi(img, q, R) {
+    const { data: d, w, h } = img, nilai = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) return -1; const i = (y * w + x) * 4; return Math.min(d[i], d[i + 1], d[i + 2]); };
+    const garis = q.map((a, s) => {
+      const b = q[(s + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L; let P = [];
+      for (let k = 3; k < 58; k++) {
+        const u = k / 60, x = a[0] + dx * u, y = a[1] + dy * u, v = []; for (let t = -R - 4; t <= R + 4; t++) v.push(nilai(x + nx * t, y + ny * t));
+        let best = 12, di = null;
+        for (let t = 4; t < v.length - 4; t++) { let i = 0, o = 0, sah = true; for (let j = 1; j <= 4; j++) { if (v[t + j] < 0 || v[t - j] < 0) sah = false; i += v[t + j]; o += v[t - j]; } if (sah && (i - o) / 4 > best) { best = (i - o) / 4; di = t - R - 4; } }
+        if (di !== null) P.push([u, di]);
+      }
+      let m = 0, c = 0;
+      if (P.length >= 14) {
+        c = P.map((z) => z[1]).sort((e, f) => e - f)[P.length >> 1];
+        for (const had of [R * .5, R * .25, 3]) {
+          const T = P.filter((z) => Math.abs(z[1] - m * z[0] - c) <= had); if (T.length < 10) break;
+          const n = T.length, su = T.reduce((e, z) => e + z[0], 0) / n, st = T.reduce((e, z) => e + z[1], 0) / n, sv = T.reduce((e, z) => e + (z[0] - su) * (z[0] - su), 0);
+          m = sv > .05 ? T.reduce((e, z) => e + (z[0] - su) * (z[1] - st), 0) / sv : 0; c = st - m * su;
+        }
+      }
+      const e = c + 2.5, f = c + m + 2.5; return [[a[0] + nx * e, a[1] + ny * e], [b[0] + nx * f, b[1] + ny * f]];
+    });
+    return garis.map((g2, i) => { // sudut = persilangan sisi sebelumnya dengan sisi ini
+      const [a, b] = garis[(i + 3) % 4], [c, e] = g2, x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = e[0] - c[0], y2 = e[1] - c[1], D = x1 * y2 - y1 * x2; if (Math.abs(D) < 1e-6) return q[i];
+      const t = ((c[0] - a[0]) * y2 - (c[1] - a[1]) * x2) / D; return [Math.max(0, Math.min(w, a[0] + x1 * t)), Math.max(0, Math.min(h, a[1] + y1 * t))];
+    });
+  }
+
   /** Saiz hasil: purata sisi bertentangan; nisbah hampir A4 dijadikan A4 tepat. */
-  function saizHasil(q, maks) {
+  function saizHasil(q, maks, bebas) {
     const j = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     let W = (j(q[0], q[1]) + j(q[3], q[2])) / 2, H = (j(q[0], q[3]) + j(q[1], q[2])) / 2;
-    const R = Math.SQRT2, n = Math.max(W, H) / Math.max(1, Math.min(W, H)), a4 = n > R * .86 && n < R * 1.16;
+    const R = Math.SQRT2, n = Math.max(W, H) / Math.max(1, Math.min(W, H)), a4 = !bebas && n > R * .86 && n < R * 1.16; // bebas = kekalkan nisbah asal (resit)
     if (a4) { if (H >= W) W = H / R; else H = W / R; }
     const s = Math.min(1, maks / Math.max(W, H));
     return { w: Math.max(40, Math.round(W * s)), h: Math.max(40, Math.round(H * s)), a4 };
   }
 
   /** Potong ikut empat sudut dan luruskan (homografi, bilinear). Latar di luar sudut hilang. */
-  function luruskan(img, q, maks) {
-    const z = saizHasil(q, maks || 2000), W = z.w, H = z.h, o = new Uint8ClampedArray(W * H * 4), d = img.data, w = img.w, h = img.h;
+  function luruskan(img, q, maks, bebas) {
+    const z = saizHasil(q, maks || 2000, bebas), W = z.w, H = z.h, o = new Uint8ClampedArray(W * H * 4), d = img.data, w = img.w, h = img.h;
     const [a, b, c, e] = q, dx1 = b[0] - c[0], dx2 = e[0] - c[0], dx3 = a[0] - b[0] + c[0] - e[0], dy1 = b[1] - c[1], dy2 = e[1] - c[1], dy3 = a[1] - b[1] + c[1] - e[1], det = dx1 * dy2 - dx2 * dy1 || 1e-9;
     const g = (dx3 * dy2 - dx2 * dy3) / det, k = (dx1 * dy3 - dx3 * dy1) / det;
     const A = b[0] - a[0] + g * b[0], B = e[0] - a[0] + k * e[0], D = b[1] - a[1] + g * b[1], E = e[1] - a[1] + k * e[1];
@@ -140,6 +169,18 @@
     return { data: o, w, h, a4: img.a4 };
   }
 
-  global.SCE_IMBAS = { cariTepi, saizHasil, luruskan, tapis };
+  /** Tajamkan (unsharp mask 3×3 pada kecerahan, warna kekal). Beza kecil diabaikan supaya bintik kertas tidak ditonjolkan. */
+  function tajam(img, kuat) {
+    const { data: d, w, h } = img, n = w * h, Y = new Float32Array(n), o = new Uint8ClampedArray(d);
+    for (let i = 0; i < n; i++) Y[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, b = (Y[i - w - 1] + Y[i - w + 1] + Y[i + w - 1] + Y[i + w + 1] + 2 * (Y[i - w] + Y[i + w] + Y[i - 1] + Y[i + 1]) + 4 * Y[i]) / 16, e = Y[i] - b;
+      if (e > -2 && e < 2) continue;
+      const t = e * kuat; o[i * 4] = d[i * 4] + t; o[i * 4 + 1] = d[i * 4 + 1] + t; o[i * 4 + 2] = d[i * 4 + 2] + t;
+    }
+    return { data: o, w, h, a4: img.a4 };
+  }
+
+  global.SCE_IMBAS = { cariTepi, halusi, saizHasil, luruskan, tapis, tajam };
   if (typeof module !== "undefined" && module.exports) module.exports = global.SCE_IMBAS;
 })(typeof window !== "undefined" ? window : globalThis);

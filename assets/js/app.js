@@ -1611,15 +1611,17 @@
    * Gambar → potong empat sudut kertas (dicari automatik, boleh dilaras) → luruskan + cerahkan → halaman PDF A4 → Documents "Keratan Akhbar".
    * Semua pemprosesan dalam pelayar (imbas.js, pdf-lib). IM kekal jika tetingkap tertutup, supaya halaman yang sudah diimbas tidak hilang. */
   const IM_MAKS = 6, IM_GAYA = [["dokumen", "Dokumen"], ["hitam", "Hitam putih"], ["asal", "Asal"]];
-  let IM = null; // { id, hal: [{ jpg, w, h, a4 }], giliran: [File], kini: { kanvas, img, q, gaya, hasil } }
+  let IM = null; // { id, hal: [{ jpg, w, h, a4 }], giliran: [File], kini: { kanvas, img, q, gaya, hasil }, resit: imbasan resit, siap() }
   const imPilihHtml = () => (rsTelefon() ? '<label class="btn primary">' + icon("kamera") + '<b>Ambil gambar</b><input type="file" class="sr" data-rs-fail accept="image/*" capture="environment"></label>' : "") +
     '<label class="btn">' + icon("muatnaik") + '<b>Pilih gambar</b><input type="file" class="sr" data-rs-fail accept="image/*" multiple></label>';
-  function imModal(tajuk, body, actions) { openInfo({ title: tajuk, body: body, actions: actions }); modal.querySelector(".modal-body").classList.add("im"); }
+  function imModal(tajuk, body, actions) { openInfo({ title: tajuk, body: body, actions: actions }); modal.querySelector(".modal-body").classList.add("im");
+    const r = IM; if (r && r.resit) setTimeout(() => modal.addEventListener("close", () => setTimeout(() => { if (IM === r && !modal.open) r.siap(true); }, 0), { once: true }), 0); // ditutup di tengah jalan: isian resit tidak hilang
+  }
   const imKlik = (sel, fn) => { const x = modal.querySelector(sel); if (x) x.addEventListener("click", fn); };
   async function imMula(id) {
     if (!LD.order || !LD.order.some((x) => x.id === id)) return;
     try { await muatSkrip("imbas.js"); } catch (e) { toast(e.message); return; }
-    if (!IM || IM.id !== id) IM = { id: id, hal: [], giliran: [], kini: null };
+    if (!IM || IM.resit || IM.id !== id) IM = { id: id, hal: [], giliran: [], kini: null };
     IM.giliran = []; IM.kini = null; imSenarai();
   }
   /** Langkah 1 dan 4: halaman yang sudah diimbas, tajuk dan simpan. */
@@ -1641,7 +1643,7 @@
     imKlik("#im-kembali", () => openLiveOrder(IM.id)); imKlik("#im-simpan", (ev) => imSimpan(ev.currentTarget));
   }
   async function imSeterusnya() {
-    const g = IM.giliran.shift(); if (!g) { IM.kini = null; imSenarai(); return; }
+    const g = IM.giliran.shift(); if (!g) { IM.kini = null; if (IM.resit) IM.siap(); else imSenarai(); return; }
     try {
       const url = await fotoMampat(g, 2800, .93), im = await new Promise((ok, x) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => x(new Error("Fail bukan gambar yang boleh dibaca.")); i.src = url; });
       const k = document.createElement("canvas"); k.width = im.width; k.height = im.height; const c = k.getContext("2d", { willReadFrequently: true }); c.drawImage(im, 0, 0);
@@ -1656,10 +1658,11 @@
     while (a.width * .5 > K.width * s) { const t = document.createElement("canvas"); t.width = Math.round(a.width / 2); t.height = Math.round(a.height / 2); t.getContext("2d").drawImage(a, 0, 0, t.width, t.height); a = t; }
     const k = document.createElement("canvas"); k.width = Math.round(K.width * s); k.height = Math.round(K.height * s);
     const c = k.getContext("2d"); c.drawImage(a, 0, 0, k.width, k.height);
-    const q = window.SCE_IMBAS.cariTepi({ data: c.getImageData(0, 0, k.width, k.height).data, w: k.width, h: k.height });
+    const q = window.SCE_IMBAS.cariTepi({ data: c.getImageData(0, 0, k.width, k.height).data, w: k.width, h: k.height }, !!IM.resit);
     x.jumpa = !!q; x.putar = 0;
-    const cx = q ? q.reduce((t, p) => t + p[0], 0) / 4 : 0, cy = q ? q.reduce((t, p) => t + p[1], 0) / 4 : 0, d = .992; // ke dalam sedikit supaya latar tidak tertinggal di tepi
-    x.q = q ? q.map((p) => [Math.min(K.width, (cx + (p[0] - cx) * d) / s), Math.min(K.height, (cy + (p[1] - cy) * d) / s)]) : imPenuh(K).map((p) => [p[0] + (p[0] ? -.08 : .08) * K.width, p[1] + (p[1] ? -.08 : .08) * K.height]);
+    const s2 = Math.min(1, 1400 / Math.max(K.width, K.height)); // tepi dihaluskan pada imej lebih besar supaya latar tidak tertinggal
+    if (q) { k.width = Math.round(K.width * s2); k.height = Math.round(K.height * s2); c.drawImage(K, 0, 0, k.width, k.height); }
+    x.q = q ? window.SCE_IMBAS.halusi({ data: c.getImageData(0, 0, k.width, k.height).data, w: k.width, h: k.height }, q.map((p) => [p[0] / s * s2, p[1] / s * s2]), Math.max(6, Math.round(3 * s2 / s))).map((p) => [Math.min(K.width, p[0] / s2), Math.min(K.height, p[1] / s2)]) : imPenuh(K).map((p) => [p[0] + (p[0] ? -.08 : .08) * K.width, p[1] + (p[1] ? -.08 : .08) * K.height]);
   }
   /** Langkah 2: laras empat sudut (atau tengah sisi) pada kertas. */
   function imPotong() {
@@ -1700,9 +1703,10 @@
     imKlik("#im-auto", () => { imCari(); if (!x.jumpa) toast("Tepi kertas tidak jelas. Seret bulatan ke empat sudut kertas."); lukis(); });
     imKlik("#im-penuh", () => { x.q = imPenuh(K); lukis(); });
     imKlik("#im-batal", () => imSeterusnya());
-    imKlik("#im-terus", (ev) => { const t = ev.currentTarget; t.disabled = true; t.textContent = "Memproses…"; setTimeout(() => { x.lurus = window.SCE_IMBAS.luruskan(x.img, x.q, 2000); if (t.isConnected) imHasil(); }, 30); });
+    imKlik("#im-terus", (ev) => { const t = ev.currentTarget; t.disabled = true; t.textContent = "Memproses…"; setTimeout(() => { x.lurus = imLurus(x.q); if (t.isConnected) imHasil(); }, 30); });
     lukis();
   }
+  const imLurus = (q) => (IM.resit ? window.SCE_IMBAS.luruskan(IM.kini.img, q, 2600, true) : window.SCE_IMBAS.luruskan(IM.kini.img, q, 2000));
   /** Langkah 3: pilih rupa (Dokumen / Hitam putih / Asal), putar, kemudian guna halaman. */
   function imHasil() {
     const x = IM.kini, sudut = () => { const n = x.putar % 4; return x.q.map((p, i) => x.q[(i - n + 4) % 4]); }; // putar 90° = sudut digilir
@@ -1710,12 +1714,12 @@
       '<button type="button" class="btn" id="im-undur">Laras semula</button> <button type="button" class="btn primary" id="im-guna">Guna halaman ini</button> ');
     const tempat = modal.querySelector(".im-hasil");
     const papar = () => {
-      const h = window.SCE_IMBAS.tapis(x.lurus, x.gaya), k = document.createElement("canvas"); k.width = h.w; k.height = h.h;
+      const t = window.SCE_IMBAS.tapis(x.lurus, x.gaya), h = IM.resit && x.gaya !== "asal" ? window.SCE_IMBAS.tajam(t, 1.1) : t, k = document.createElement("canvas"); k.width = h.w; k.height = h.h;
       k.getContext("2d").putImageData(new ImageData(h.data, h.w, h.h), 0, 0); k.setAttribute("role", "img"); k.setAttribute("aria-label", "Pratonton halaman"); tempat.replaceChildren(k); x.hasil = k;
       modal.querySelectorAll("[data-im-gaya]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.imGaya === x.gaya)));
     };
     modal.querySelectorAll("[data-im-gaya]").forEach((b) => b.addEventListener("click", () => { x.gaya = b.dataset.imGaya; papar(); }));
-    imKlik("#im-putar", () => { x.putar++; x.lurus = window.SCE_IMBAS.luruskan(x.img, sudut(), 2000); papar(); });
+    imKlik("#im-putar", () => { x.putar++; x.lurus = imLurus(sudut()); papar(); });
     imKlik("#im-undur", () => { x.putar = 0; imPotong(); });
     imKlik("#im-guna", () => {
       let jpg = ""; for (const m of [.85, .75, .65, .55, .45]) { jpg = x.hasil.toDataURL("image/jpeg", m); if (jpg.length * .75 < 8e5) break; } // 6 halaman kekal di bawah 5 MB
@@ -4770,9 +4774,24 @@
     bekas.addEventListener("dragleave", (ev) => { if (!bekas.contains(ev.relatedTarget)) bekas.classList.remove("lepas"); });
     bekas.addEventListener("drop", (ev) => { if (!adaFail(ev)) return; ev.preventDefault(); bekas.classList.remove("lepas"); const l = [...ev.dataTransfer.files]; if (l.length) terima(l); });
   }
+  /** 17/12/2026 (pemilik): gambar resit melalui skrin imbasan (potong latar, luruskan, tajamkan) sebelum masuk borang. PDF terus masuk. v = isian borang setakat ini. */
+  async function rsImbas(l, v) {
+    const pdf = l.filter((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name)), had = RS_MAKS - v.halaman.length - pdf.length; let gambar = l.filter((x) => !pdf.includes(x));
+    const borang = (f) => { rsBorang(v); if (f.length) rsTambahFail(f); };
+    if (!gambar.length || had <= 0) { borang(l); return; } // rsTambahFail memaparkan had halaman
+    if (gambar.length > had) { toast("Maksimum 5 halaman untuk satu resit."); gambar = gambar.slice(0, had); }
+    try { await muatSkrip("imbas.js"); } catch (e) { borang(l); return; }
+    const lama = IM && !IM.resit ? IM : null, laluan = currentRoute(); // imbasan akhbar yang belum disimpan dikekalkan
+    IM = { resit: true, hal: [], giliran: gambar, kini: null, siap: (tutup) => {
+      const f = pdf.concat(IM.hal.map((h, i) => ({ name: "resit-" + (v.halaman.length + i + 1) + ".jpg", type: "image/jpeg", imbas: h.jpg }))); IM = lama;
+      if (tutup && currentRoute() !== laluan) return;
+      if (f.length || v.halaman.length) borang(f); else if (v.b) rsBorang(v); else if (!tutup) rsBaru();
+    } };
+    imSeterusnya();
+  }
   function rsBaru() {
     openInfo({ title: "Resit Baharu", body: '<div class="rs-pilih">' + rsPilihHtml(false) + '</div><p class="small muted" style="margin-top:12px">Resit panjang? Pilih sehingga 5 gambar untuk satu resit.</p>' });
-    rsDengarFail(modal.querySelector(".rs-pilih"), (l) => { rsBorang({ halaman: [] }); rsTambahFail(l); });
+    rsDengarFail(modal.querySelector(".rs-pilih"), (l) => rsImbas(l, { halaman: [] }));
   }
 
   let RSB = null; // borang resit baharu yang sedang dibuka: { halaman: [{ nama, mime, data, thumb, url }], bacaan }
@@ -4786,8 +4805,8 @@
           if (g.size > RS_BAIT) throw new Error(g.name + ": maks 5 MB.");
           h = { nama: g.name, mime: "application/pdf", data: await ltBacaBase64(g), thumb: "" };
         } else {
-          const url = await fotoMampat(g, 2000, .8);
-          h = { nama: (g.name || "resit").replace(/\.[A-Za-z0-9]{1,5}$/, "") + ".jpg", mime: "image/jpeg", data: url.split(",")[1], thumb: await fotoMampat(g, 160, .6), url };
+          const url = g.imbas || await fotoMampat(g, 2000, .8);
+          h = { nama: (g.name || "resit").replace(/\.[A-Za-z0-9]{1,5}$/, "") + ".jpg", mime: "image/jpeg", data: url.split(",")[1], thumb: await fotoMampat(g.imbas ? new Blob([Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0))], { type: "image/jpeg" }) : g, 160, .6), url };
         }
         if (b.halaman.concat(h).reduce((n, x) => n + x.data.length * .75, 0) > RS_BAIT) throw new Error("Fail terlalu besar (maks 5 MB untuk satu resit).");
         b.halaman.push(h); rsHalamanPapar(b); rsBaca(b, h);
@@ -4806,8 +4825,13 @@
     let o = null;
     try { o = (await LIVE.api("resit.baca", { fail: { nama: h.nama, mime: h.mime, data: h.data } })).bacaan; } catch (e) { /* pengguna mengisi sendiri */ }
     b.sibuk--;
-    const form = b === RSB && modal.open && modal.querySelector("form.rs-borang"); if (!form || !b.halaman.includes(h)) return;
-    const isi = (n, v, tulis) => { const el = form.querySelector('[name="' + n + '"]'); if (!v || !el || b.sentuh[n] || (el.value && !tulis)) return; el.value = n === "tarikh" ? isoKeHbt(v) : v; el.closest(".field").classList.add("rs-auto"); b.dibaca = true; };
+    if (!b.halaman.includes(h)) return;
+    const form = b === RSB && modal.open && modal.querySelector("form.rs-borang"); if (!form) { b.tunggu.push(o); return; } // skrin imbasan sedang dibuka: diisi bila borang kembali
+    rsIsi(b, form, o);
+  }
+  function rsIsi(b, form, o) {
+    const papar = (t, nada) => { const s = form.querySelector(".rs-baca"); if (s) { s.textContent = t; s.className = "rs-baca " + nada; } };
+    const isi = (n, v, tulis) => { const el = form.querySelector('[name="' + n + '"]'); if (!v || !el || b.sentuh[n] || (el.value && !tulis)) return; el.value = n === "tarikh" ? isoKeHbt(v) : v; el.closest(".field").classList.add("rs-auto"); b.auto[n] = 1; b.dibaca = true; };
     if (o) { isi("jumlah", o.jumlah, o.yakin && !b.yakin); if (o.yakin) b.yakin = true; isi("tarikh", o.tarikh); isi("kedai", o.kedai); isi("kategori", o.kategori); }
     if (b.sibuk) return;
     if (b.dibaca) papar("Medan bertanda hijau dibaca automatik. Semak dengan resit sebelum simpan.", "siap");
@@ -4816,7 +4840,7 @@
   /** v = { halaman } untuk resit baharu, atau rekod sedia ada (butiran sahaja; gambar tidak berubah). ralat = mesej kegagalan simpan tadi. */
   function rsBorang(v, ralat) {
     const id = v.resit_id || "", pj = v.project_id ? pjCari(v.project_id) : null;
-    const b = id ? null : Object.assign({ halaman: v.halaman || [], sentuh: v.sentuh || {}, yakin: !!v.yakin, dibaca: false }, {});
+    const b = id ? null : v.b || { halaman: v.halaman || [], sentuh: v.sentuh || {}, yakin: !!v.yakin, dibaca: false, auto: {}, tunggu: [] };
     openForm({ live: true, title: id ? "Sunting Resit" : "Resit Baharu", submit: "Simpan Resit", intro: ralat ? '<p class="pl-ralat" role="alert">' + esc(ralat) + "</p>" : "", fields: [
       { name: "jumlah", label: "Jumlah (RM)", required: true, maxlength: 14, value: v.jumlah != null ? v.jumlah : v.jumlah_sen ? (v.jumlah_sen / 100).toFixed(2) : "" },
       { name: "tarikh", label: "Tarikh resit", type: "date", required: true, value: v.tarikh || "", max: TODAY },
@@ -4826,7 +4850,7 @@
       { name: "catatan", label: "Catatan (pilihan)", type: "textarea", full: true, maxlength: 500, value: v.catatan || "" }
     ], onSubmit: async (d) => {
       d.project_id = pjRefDariTeks(d.projek); delete d.projek;
-      const semula = (m) => { if (modal.open) toast(m); else rsBorang(Object.assign({}, v, d, b ? { halaman: b.halaman, sentuh: { jumlah: 1, tarikh: 1, kedai: 1, kategori: 1 } } : {}), m); }; // gambar dan isian tidak hilang
+      const semula = (m) => { if (modal.open) toast(m); else rsBorang(Object.assign({}, v, d, b ? { b: null, halaman: b.halaman, sentuh: { jumlah: 1, tarikh: 1, kedai: 1, kategori: 1 } } : {}), m); }; // gambar dan isian tidak hilang
       if (b && !b.halaman.length) return semula("Tambah gambar atau PDF resit.");
       toast("Menyimpan resit…");
       try {
@@ -4841,7 +4865,10 @@
     const atas = document.createElement("div"); atas.className = "rs-atas";
     atas.innerHTML = '<ul class="rs-halaman"></ul><p class="rs-tiada small muted">Belum ada gambar resit.</p><div class="rs-tambah">' + rsPilihHtml(true) + '</div><p class="rs-baca" role="status"></p>';
     form.querySelector(".form-grid").insertAdjacentElement("beforebegin", atas);
-    rsDengarFail(atas, rsTambahFail); rsHalamanPapar(b);
+    const nilai = (n) => form.querySelector('[name="' + n + '"]').value;
+    rsDengarFail(atas, (l) => rsImbas(l, { b, halaman: b.halaman, jumlah: nilai("jumlah"), tarikh: hbtKeIso(nilai("tarikh")) || "", kedai: nilai("kedai"), kategori: nilai("kategori"), project_id: pjRefDariTeks(nilai("projek")) || "", catatan: nilai("catatan") })); rsHalamanPapar(b);
+    Object.keys(b.auto).forEach((n) => { if (!b.sentuh[n]) form.querySelector('[name="' + n + '"]').closest(".field").classList.add("rs-auto"); });
+    if (b.tunggu.length) { b.tunggu.splice(0).forEach((o) => rsIsi(b, form, o)); } else if (b.dibaca && !b.sibuk) rsIsi(b, form, null);
     atas.addEventListener("click", (ev) => { const x = ev.target.closest("[data-rs-buang]"); if (x) { b.halaman.splice(+x.dataset.rsBuang, 1); rsHalamanPapar(b); } });
     const sentuh = (ev) => { const n = ev.target.name || (ev.target.closest(".tarikh-wrap") ? "tarikh" : ""); if (!n) return; b.sentuh[n] = 1; const w = ev.target.closest(".field"); if (w) w.classList.remove("rs-auto"); };
     form.addEventListener("input", sentuh); form.addEventListener("change", sentuh);
