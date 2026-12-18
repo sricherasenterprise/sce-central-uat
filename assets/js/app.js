@@ -3685,8 +3685,13 @@
 
   /** Communication Strategy format baharu (18/12/2026). Quotation CS lama tiada medan `format` dan kekal dengan rupa asal. */
   const qtCs2 = (e) => e.jenis === "COMSTRA" && Number(e.format) === 2;
+  /** Nama ruang caj quotation CS baharu: Cukai, Fi Penyeteman Sekuriti (LHDN) atau ditulis sendiri (Lain-lain). */
+  const QT_CAJ = [["CUKAI", "Cukai"], ["FI_SETEM", "Fi Penyeteman Sekuriti (LHDN)"], ["LAIN", "Lain-lain (tulis sendiri)"]];
+  const qtCukaiNama = (e) => (!qtCs2(e) || !e.cukaiLabel || e.cukaiLabel === "CUKAI" ? "Cukai" : e.cukaiLabel === "FI_SETEM" ? "Fi Penyeteman Sekuriti (LHDN)" : String(e.cukaiNama || "").trim() || "Lain-lain");
+  const qtCukaiPilih = (e, dis) => '<label class="field"><span>Jenis caj</span><select data-q="cukaiLabel" class="inline-select"' + dis + ">" + QT_CAJ.map(([k, l]) => '<option value="' + k + '"' + ((e.cukaiLabel || "CUKAI") === k ? " selected" : "") + ">" + l + "</option>").join("") + "</select></label>" +
+    '<label class="field" data-cukai-nama' + (e.cukaiLabel === "LAIN" ? "" : " hidden") + '><span>Nama bayaran / caj</span><input data-q="cukaiNama" maxlength="60" placeholder="cth Caj perkhidmatan" value="' + esc(e.cukaiNama || "") + '"' + dis + "></label>";
   /* Perubahan belum disimpan: banding dengan keadaan semasa quotation dibuka. */
-  const qtData = (e) => ({ jenis: e.jenis, tarikh: e.tarikh, no_quo: e.no_quo, no_ruj: e.no_ruj, pelanggan: e.pelanggan, pengenalan: e.pengenalan, untuk: e.untuk, rujukanDbkl: e.rujukanDbkl, bahagian: e.bahagian, untungPeratus: e.untungPeratus, untungKeterangan: e.untungKeterangan, garisMasa: e.garisMasa || [], acara: e.acara || [], kerja: e.kerja || "", format: e.format, kalendar: qtCs2(e) ? e.kalendar || [] : undefined, syarat: e.syarat || "", nota: e.nota || "", potongan: e.potongan, cukai: e.cukai, lainLain: e.lainLain, terma: e.terma, bank: e.bank || null, perkaraSah: e.perkaraSah || "", pihakBerkuasa: e.pihakBerkuasa || "" });
+  const qtData = (e) => ({ jenis: e.jenis, tarikh: e.tarikh, no_quo: e.no_quo, no_ruj: e.no_ruj, pelanggan: e.pelanggan, pengenalan: e.pengenalan, untuk: e.untuk, rujukanDbkl: e.rujukanDbkl, bahagian: e.bahagian, untungPeratus: e.untungPeratus, untungKeterangan: e.untungKeterangan, garisMasa: e.garisMasa || [], acara: e.acara || [], kerja: e.kerja || "", format: e.format, kalendar: qtCs2(e) ? e.kalendar || [] : undefined, syarat: e.syarat || "", nota: e.nota || "", potongan: e.potongan, cukai: e.cukai, cukaiLabel: qtCs2(e) ? e.cukaiLabel || "CUKAI" : undefined, cukaiNama: qtCs2(e) && e.cukaiLabel === "LAIN" ? e.cukaiNama || "" : undefined, lainLain: e.lainLain, terma: e.terma, bank: e.bank || null, perkaraSah: e.perkaraSah || "", pihakBerkuasa: e.pihakBerkuasa || "" });
   const qtSnap = () => { qtBaca(); QT.asal = JSON.stringify(qtData(QT.edit)); };
   const qtBerubah = () => { if (!QT.edit || QT.edit.status === "MUKTAMAD") return false; qtBaca(); return JSON.stringify(qtData(QT.edit)) !== QT.asal; };
   const qtBorangKunci = (on) => { QT.kunci = on; const el = document.getElementById("quo-editor"); if (el) el.inert = on; };
@@ -4004,7 +4009,7 @@
       blok('<div class="qb-projek"><u><b>TAJUK PROJEK:</b></u><br>' + qtTebal(q.pengenalan) + (q.untuk ? "<br><b>UNTUK:</b><br>" + qtTebal(q.untuk) : "") + (q.rujukanDbkl ? "<br><b>NO RUJUKAN DBKL: " + esc(q.rujukanDbkl) + "</b>" : "") + "</div>");
       unit.forEach(baris);
       const ada = (v) => (v ? rm(v) : "N/A");
-      blok('<table class="qb-ringkas"><tr><td>POTONGAN HARGA</td><td>FI PENYETEMAN SEKURITI (LHDN)</td><td class="r">LAIN-LAIN PERKARA</td><td class="r">' + ada(j.lain_sen) + "</td></tr><tr><td>" + ada(j.potongan_sen) + "</td><td>" + ada(j.cukai_sen) + '</td><td class="r k"><b>JUMLAH BESAR</b></td><td class="r k"><b>' + rm(j.besar_sen) + "</b></td></tr></table>");
+      blok('<table class="qb-ringkas"><tr><td>POTONGAN HARGA</td><td>' + esc(qtCukaiNama(q).toUpperCase()) + '</td><td class="r">LAIN-LAIN PERKARA</td><td class="r">' + ada(j.lain_sen) + "</td></tr><tr><td>" + ada(j.potongan_sen) + "</td><td>" + ada(j.cukai_sen) + '</td><td class="r k"><b>JUMLAH BESAR</b></td><td class="r k"><b>' + rm(j.besar_sen) + "</b></td></tr></table>");
       blok('<div class="qb-tutup">Sekian, terima kasih.<br>Hubungi Sri Cheras Enterprise untuk perkhidmatan terbaik.' + ttImg + (q.status !== "MUKTAMAD" ? '<div class="qb-draf">DRAF: belum dimuktamadkan (tiada tandatangan)</div>' : "") + "<b>" + esc(c.penandatangan) + "<br>" + esc(c.jawatan) + "</b></div>");
       qtCs2Kalendar(q).forEach((h) => { hal(); blok(h); });
 
@@ -4204,6 +4209,8 @@
     el.querySelectorAll(".qt-bahagian").forEach((b, bi) => b.querySelectorAll(".qt-item").forEach((r, ii) => { r.querySelector("[data-jumlah]").textContent = qtRM(k.baris[bi][ii]); }));
     [["kasar", k.kasar], ["untung", k.untung], ["jumlah", k.jumlah], ["pot", k.pot], ["cuk", k.cuk], ["lain", k.lain], ["besar", k.besar]].forEach(([n, v]) => { const x = el.querySelector('[data-t="' + n + '"]'); if (x) { x.textContent = "RM " + qtRM(v); x.closest(".qt-r").classList.toggle("sifar", !v && ["pot", "cuk", "lain"].includes(n)); } });
     const p = el.querySelector('[data-t="pct"]'); if (p) p.textContent = String(k.pct);
+    const cl = el.querySelector('[data-t="cukLbl"]'); if (cl) cl.textContent = qtCukaiNama(QT.edit);
+    const cn = el.querySelector("[data-cukai-nama]"); if (cn) cn.hidden = QT.edit.cukaiLabel !== "LAIN";
     el.querySelector("[data-t=amaran]").hidden = k.sah;
     if (qtCs2(QT.edit)) qtKalAmaran(el);
     const s = el.querySelector("[data-t=perkara]"); if (s) s.textContent = qtPerkara(QT.edit) || "…";
@@ -4251,7 +4258,7 @@
         '<h3 class="sub-head" style="margin-top:16px">Butiran Projek</h3><div class="form-grid">' + kaya("pengenalan", /^SLU_|^LAIN_/.test(e.jenis) ? "Tajuk projek / permohonan" : qtKaedah(e) ? "Tajuk permohonan (cadangan pembangunan)" : qtCs2(e) ? "Tajuk projek" : "Pengenalan / cadangan pembangunan", e.pengenalan) + kaya("untuk", "UNTUK (Tetuan)", e.untuk, true) + inp("rujukanDbkl", e.jenis === "LAIN_LAIN" ? "No. Rujukan pihak berkuasa" : "No. Rujukan DBKL", e.rujukanDbkl) + "</div>" +
         '<h3 class="sub-head" style="margin-top:16px">Item</h3>' + (qtCs2(e) && !kunci ? '<p class="small muted">Kuantiti boleh ditulis LS. Harga boleh ditulis N/A jika tiada caj.</p>' : "") + bahagian + (kunci ? "" : '<div style="margin-top:8px"><select class="inline-select qt-pilih" data-qt-bahagian aria-label="Tambah bahagian"><option value="">+ Tambah bahagian…</option>' + qtBahagianTiada(e).map((b) => '<option value="t' + b.i + '">' + esc(b.tajuk) + "</option>").join("") + '<option value="kosong">Bahagian kosong (tulis sendiri)</option></select></div>') +
         (qtTanpaUntung(e) ? "" : '<h3 class="sub-head" style="margin-top:16px">Kos Pentadbiran (Untung)</h3><div class="form-grid">' + inp("untungPeratus", "Peratus daripada jumlah kasar (%)", e.untungPeratus, ' inputmode="decimal"') + ta("untungKeterangan", "Keterangan", e.untungKeterangan, 4) + "</div>") +
-        '<h3 class="sub-head" style="margin-top:16px">Pelarasan</h3><div class="form-grid">' + inp("potongan", "Potongan harga (RM)", e.potongan, ' inputmode="decimal"') + inp("cukai", qtCs2(e) ? "Fi Penyeteman Sekuriti (LHDN) (RM)" : "Cukai (RM)", e.cukai, ' inputmode="decimal"') + inp("lainLain", "Lain-lain perkara (RM)", e.lainLain, ' inputmode="decimal"') + "</div>" +
+        '<h3 class="sub-head" style="margin-top:16px">Pelarasan</h3><div class="form-grid">' + inp("potongan", "Potongan harga (RM)", e.potongan, ' inputmode="decimal"') + (qtCs2(e) ? qtCukaiPilih(e, dis) : "") + inp("cukai", qtCs2(e) ? "Amaun caj (RM)" : "Cukai (RM)", e.cukai, ' inputmode="decimal"') + inp("lainLain", "Lain-lain perkara (RM)", e.lainLain, ' inputmode="decimal"') + "</div>" +
         qtEditorBank(e, kunci) +
         (qtCs2(e) ? qtEditorCs2(e, kunci, dis, { inp, tq, ta, kaya }) :
           (qtKaedah(e) ? qtEditorKaedah(e, kunci, dis, ta) + '<div hidden>' : "") + '<h3 class="sub-head" style="margin-top:16px">Terma dan Syarat</h3><div class="form-grid">' + inp("terma.bayaranPeratus", "Bayaran (%)", t.bayaranPeratus) + inp("terma.tempohHari", "Tempoh kerja (hari bekerja)", t.tempohHari) + tq("terma.tarikhAcara", "Tarikh acara", t.tarikhAcara) + inp("terma.masa", "Masa", t.masa) + ta("terma.tempat", "Tempat acara", t.tempat, 2) + ta("terma.lain", "Terma lain (pilihan)", t.lain, 2) + "</div>" + (qtKaedah(e) ? "</div>" : "")) +
@@ -4260,7 +4267,7 @@
           (qtTanpaUntung(e) ? "" : qtR("+", 'Kos pentadbiran (<span data-t="pct">' + esc(String(k.pct)) + "</span>%)", "untung", k.untung)) +
           qtR("=", "Jumlah", "jumlah", k.jumlah, "sub") +
           qtR("−", "Potongan harga", "pot", k.pot) +
-          qtR("+", qtCs2(e) ? "Fi Penyeteman Sekuriti (LHDN)" : "Cukai", "cuk", k.cuk) +
+          qtR("+", '<span data-t="cukLbl">' + esc(qtCukaiNama(e)) + "</span>", "cuk", k.cuk) +
           qtR("+", "Lain-lain perkara", "lain", k.lain) +
           qtR("=", "JUMLAH BESAR", "besar", k.besar, "besar") +
         "</div>" + '<p class="small" data-t="amaran" style="color:var(--bad)"' + (k.sah ? " hidden" : "") + ">Ada nilai tidak sah (guna format 1234.50).</p>" +
