@@ -3575,7 +3575,12 @@
   }
 
   /* ========== Quotation (mod LIVE; SA, MG, PM, kebenaran QUOTATION) ========== */
-  const QT = { cfg: null, list: null, err: null, busy: false, edit: null };
+  const QT = { cfg: null, list: null, err: null, busy: false, edit: null, plHantar: new Set() };
+  let QT_INV = null; // { tarikh } semasa menjana cetakan invois (19/12/2026)
+  const qtKotakTajuk = (t) => (QT_INV ? "INVOICE" : t);
+  const qtKotakTarikh = (q) => (QT_INV ? QT_INV.tarikh : q.tarikh);
+  /** Tajuk projek dalam cetakan: sentiasa HURUF BESAR (semua templat). Tebal / condong / garis bawah ikut pilihan butang B I U pengguna. */
+  const qtTajukProjek = (s) => '<span class="qt-tajuk-projek">' + qtKaya(s) + "</span>";
   const qtSen = (v) => gjSen(v);
   const qtQtyX100 = (v) => { const s = String(v == null ? "" : v).replace(/[,\s]/g, ""); if (!s) return 0; if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN; const [r, p] = s.split("."); return Number(r) * 100 + Number(((p || "") + "00").slice(0, 2)); };
   const qtRM = (sen) => { const n = Math.abs(sen || 0); return (sen < 0 ? "-" : "") + String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + String(n % 100).padStart(2, "0"); };
@@ -3784,7 +3789,7 @@
   }
   function qtEditorKaedah(e, kunci, dis, ta) {
     const gm = (e.garisMasa || []).map((g, i) => '<div class="qt-gm"><input data-g="perkara" value="' + esc(g.perkara) + '" placeholder="Perkara"' + dis + ' aria-label="Perkara"><input data-g="tarikh" value="' + esc(g.tarikh) + '" placeholder="Tarikh / julat"' + dis + ' aria-label="Tarikh">' +
-      (kunci ? "" : '<button type="button" class="icon-btn" data-action="qt-gm-buang" data-i="' + i + '" aria-label="Buang baris">✕</button>') + "</div>").join("");
+      '<span class="qt-kal-akhir">' + qtPlButang(e, "gm", i, g.perkara, g.tarikh) + (kunci ? "" : '<button type="button" class="icon-btn" data-action="qt-gm-buang" data-i="' + i + '" aria-label="Buang baris">✕</button>') + "</span></div>").join("");
     const g = QT_GAYA[e.jenis] || {};
     const acara = (e.acara || []).map((a, i) => '<div class="qt-acara"><input data-a="tajuk" value="' + esc(a.tajuk) + '" placeholder="Contoh: Sesi Libat Urus Pertama"' + dis + ' aria-label="Nama sesi">' +
       tarikhHtml('data-a="tarikh"', a.tarikh || "", dis) + '<input data-a="masa" value="' + esc(a.masa) + '" placeholder="Masa, cth 2.00 petang"' + dis + ' aria-label="Masa">' +
@@ -3813,19 +3818,19 @@
       '<table class="lu-acara"><tr><td>TARIKH:</td><td>' + esc(tPanjang(a.tarikh) || "—") + "</td></tr><tr><td>HARI:</td><td>" + esc(hari(a.tarikh) || "—") + "</td></tr>" + (a.masa ? "<tr><td>MASA:</td><td>" + esc(a.masa) + "</td></tr>" : "") +
       (a.tempat ? "<tr><td>TEMPAT:</td><td>" + qtNl(a.tempat) + "</td></tr>" : "") + "</table></span></div></td><td></td><td></td><td></td></tr>").join("");
     const syarat = q.syarat ? '<tr><td></td><td><div class="q3-baris"><span>' + ++n + ".</span><span><b>Terma Dan Syarat:</b><br>" + qtNl(q.syarat) + "</span></div></td><td></td><td></td><td></td></tr>" : "";
-    const pengenalan = '<tr><td></td><td>Berikut Adalah Perkara – Perkara Untuk Disertakan Berkaitan Dengan <b>“Sesi Libat Urus”.</b><br>Sesi Ini Adalah Seperti Berikut:<br><br><b>Tajuk Projek:</b><br><br>' + qtTebal(q.pengenalan) +
+    const pengenalan = '<tr><td></td><td>Berikut Adalah Perkara – Perkara Untuk Disertakan Berkaitan Dengan <b>“Sesi Libat Urus”.</b><br>Sesi Ini Adalah Seperti Berikut:<br><br><b>Tajuk Projek:</b><br><br>' + qtTajukProjek(q.pengenalan) +
       (q.untuk ? "<br><b>Untuk:</b><br><br>" + qtTebal(q.untuk) : "") + (q.rujukanDbkl ? "<br><br><b>NO RUJUKAN DBKL: <mark>" + esc(q.rujukanDbkl) + "</mark></b>" : "") + "</td><td></td><td></td><td></td></tr>";
     return '<div class="quo">' +
       '<div class="quo-kepala"><div><div class="quo-nama">' + esc(c.nama) + " <small>" + esc(c.noDaftar) + '</small></div><div class="quo-hq"><b>HEAD OFFICE:</b><br>' + c.alamat.map(esc).join("<br>") + "</div></div></div>" +
       '<div class="q3-kontak"><div class="quo-contact"><b>CONTACT:</b><br>Tel: ' + esc(c.tel) + "<br>Email: " + c.emel.map(esc).join("<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;") + "</div>" +
-        '<table class="quo-kotak q3-kotak"><tr><th colspan="2">QUOTATION</th></tr><tr><td>Tarikh</td><td>' + esc(qtTarikhDot(q.tarikh)) + "</td></tr><tr><td>No.Quo. Invoice</td><td>" + esc(q.no_quo) + "</td></tr><tr><td>No. Ruj. Syarikat</td><td>" + esc(q.no_ruj) + "</td></tr></table></div>" +
+        '<table class="quo-kotak q3-kotak"><tr><th colspan="2">' + qtKotakTajuk("QUOTATION") + '</th></tr><tr><td>Tarikh</td><td>' + esc(qtTarikhDot(qtKotakTarikh(q))) + "</td></tr><tr><td>No.Quo. Invoice</td><td>" + esc(q.no_quo) + "</td></tr><tr><td>No. Ruj. Syarikat</td><td>" + esc(q.no_ruj) + "</td></tr></table></div>" +
       '<table class="quo-pihak q3-pihak"><tr><th>Kepada</th><th>Hantar kepada</th><th>No. Akaun Syarikat</th></tr><tr><td>' + qtTebal(q.pelanggan.nama) + "<br>" + qtTebal(q.pelanggan.alamat) + "</td><td>" + qtKaya(q.pelanggan.hantarKepada) + '</td><td class="c"><b>' + esc(c.bank) + "<br>" + esc(c.namaAkaun) + "</b></td></tr></table>" +
       '<table class="quo-item q3-item"><thead><tr><th>Item</th><th>Perkara</th><th>Kuantiti</th><th>Harga/ Unit</th><th>Jumlah</th></tr></thead><tbody>' + pengenalan + baris + untung + acara + syarat + '</tbody><tfoot class="quo-tutup"><tr><td colspan="5"></td></tr></tfoot></table>' +
       '<table class="quo-ringkas q3-ringkas"><tr><td>POTONGAN HARGA</td><td>CUKAI</td><td>LAIN-LAIN PERKARA</td><td>JUMLAH</td><td class="r"><b>RM<br>' + rm(j.jumlah_sen) + "</b></td></tr>" +
         "<tr><td><b>" + (j.potongan_sen ? "RM " + rm(j.potongan_sen) : "NIL") + "</b></td><td>" + (j.cukai_sen ? "RM " + rm(j.cukai_sen) : "") + '</td><td class="q3-besar" colspan="2"><b>JUMLAH BESAR</b></td><td class="r q3-besar"><b>RM<br>' + rm(j.besar_sen) + "</b></td></tr></table>" +
-      '<div class="q3-akhir">Sekian, terima kasih.<br>Hubungi Sri Cheras Enterprise untuk perkhidmatan terbaik<br>' + ttImg + "<b>(" + esc(c.penandatangan) + ")</b><br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" + esc(c.jawatan) + "</b><br><br><br>Nota:<br><br>" +
+      '<div class="q3-akhir">Sekian, terima kasih.<br>Hubungi Sri Cheras Enterprise untuk perkhidmatan terbaik<br>' + ttImg + "<b>(" + esc(c.penandatangan) + ")</b><br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" + esc(c.jawatan) + "</b>" + (QT_INV ? "" : "<br><br><br>Nota:<br><br>" +
         "Saya ………………………………………… mewakili <b>" + esc(qtTanpaFormat(q.pelanggan.nama)) + "</b> bersetuju untuk membenarkan pihak <b>SRI CHERAS ENTERPRISE</b> sebagai perunding / kontraktor dalam perkara berkaitan dengan <b>LIBAT URUS.</b>" +
-        "<br><br>NAMA:<br><br>JAWATAN:<br><br>SIGN:<br><br>COP SYARIKAT:<br><br>TARIKH:</div>" +
+        "<br><br>NAMA:<br><br>JAWATAN:<br><br>SIGN:<br><br>COP SYARIKAT:<br><br>TARIKH:") + "</div>" +
       (q.status !== "MUKTAMAD" ? '<p class="slip-draf">DRAF: belum dimuktamadkan (tiada tandatangan)</p>' : "") + "</div>";
   }
 
@@ -3858,19 +3863,19 @@
     const terma = '<tr class="cs-tajuk"><td></td><td class="cs-terma"><mark><b>Terma Dan Syarat :</b></mark><br><b>Bayaran adalah seperti berikut ;</b>' + syarat.map((s, n) => barisNo(n + 1 + ".", "<b>" + s + "</b>")).join("") + (t.lain ? "<b>" + qtNl(t.lain) + "</b>" : "") + "</td>" + kosong;
     // Ikut dokumen asal: ayat pembuka biasa, tajuk projek tebal. Jika pengguna menanda sendiri bahagian tebal, ikut tandaan itu.
     const p = String(q.pengenalan || ""), pisah = /\n\s*\n/.exec(p), pembuka = /^\s*berikut adalah/i.test(p);
-    const tajukProjek = /\[b\]/.test(p) ? qtKaya(p) : !pembuka ? qtTebal(p) : pisah ? qtKaya(p.slice(0, pisah.index)) + "<br><br>" + qtTebal(p.slice(pisah.index + pisah[0].length)) : qtKaya(p);
+    const tajukProjek = /\[b\]/.test(p) ? (pembuka ? qtKaya(p) : qtTajukProjek(p)) : !pembuka ? qtTajukProjek(p) : pisah ? qtKaya(p.slice(0, pisah.index)) + "<br><br>" + qtTajukProjek(p.slice(pisah.index + pisah[0].length)) : qtKaya(p);
     const pengenalan = "<tr><td></td><td>" + tajukProjek + (q.untuk ? "<br><br><b>UNTUK:</b><br>" + qtTebal(q.untuk) : "") + (q.rujukanDbkl ? "<br><b>NO RUJUKAN DBKL : " + esc(q.rujukanDbkl) + "</b>" : "") + "</td>" + kosong;
     return '<div class="quo quo-cs">' +
       '<div class="quo-kepala"><div><div class="quo-nama">' + esc(c.nama) + " <small>" + esc(c.noDaftar) + '</small></div><div class="quo-hq"><b>HEAD OFFICE:</b><br>' + c.alamat.map(esc).join("<br>") + "</div></div></div>" +
       '<div class="q3-kontak"><div class="quo-contact"><b>CONTACT:</b><br>Tel: ' + esc(c.tel).replace(/\d[\d-]{7,}\d/g, "<b>$&</b>") + "<br>Email: " + c.emel.map((x) => '<span class="cs-emel">' + esc(x) + "</span>").join("<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;") + "</div>" +
-        '<table class="quo-kotak q3-kotak"><tr><th colspan="2">QUOTATION</th></tr><tr><td>Tarikh</td><td>' + esc(qtTarikhDot(q.tarikh)) + "</td></tr><tr><td>No.Quo. Invoice</td><td>" + esc(q.no_quo) + "</td></tr><tr><td>No. Ruj. Syarikat</td><td>" + esc(q.no_ruj) + "</td></tr></table></div>" +
+        '<table class="quo-kotak q3-kotak"><tr><th colspan="2">' + qtKotakTajuk("QUOTATION") + '</th></tr><tr><td>Tarikh</td><td>' + esc(qtTarikhDot(qtKotakTarikh(q))) + "</td></tr><tr><td>No.Quo. Invoice</td><td>" + esc(q.no_quo) + "</td></tr><tr><td>No. Ruj. Syarikat</td><td>" + esc(q.no_ruj) + "</td></tr></table></div>" +
       '<table class="quo-pihak q3-pihak"><tr><th>Kepada</th><th>Hantar kepada</th><th>No. Akaun Syarikat</th></tr><tr><td>' + qtTebal(q.pelanggan.nama) + "<br>" + qtTebal(q.pelanggan.alamat) + "</td><td>" + qtKaya(q.pelanggan.hantarKepada) + '</td><td class="c"><b>' + esc(c.bank) + "<br>" + esc(c.namaAkaun) + "</b></td></tr></table>" +
       '<table class="quo-item q3-item"><thead><tr><th>Item</th><th>Perkara</th><th>Kuantiti</th><th>Harga/ Unit</th><th>Jumlah</th></tr></thead><tbody>' + pengenalan + baris + pentadbiran + untung + terma + '</tbody><tfoot class="quo-tutup"><tr><td colspan="5"></td></tr></tfoot></table>' +
       '<table class="quo-ringkas q3-ringkas"><tr><td>POTONGAN HARGA</td><td>CUKAI</td><td>LAIN-LAIN PERKARA</td><td>JUMLAH</td><td><b>RM ' + qtRM(j.jumlah_sen) + "</b></td></tr>" +
         "<tr><td><b>" + (j.potongan_sen ? "RM " + qtRM(j.potongan_sen) : "NIL") + "</b></td><td>" + (j.cukai_sen ? "RM " + qtRM(j.cukai_sen) : "") + "</td>" + (j.lain_sen ? "<td>RM " + qtRM(j.lain_sen) + '</td><td class="q3-besar">' : '<td class="q3-besar" colspan="2">') + '<b>JUMLAH BESAR</b></td><td class="q3-besar"><b>RM ' + qtRM(j.besar_sen) + "</b></td></tr></table>" +
-      '<div class="q3-akhir">Sekian, terima kasih.<br>Hubungi Sri Cheras Enterprise untuk perkhidmatan terbaik<br>' + ttImg + "<b>(" + esc(c.penandatangan) + ")</b><br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" + esc(c.jawatan) + "</b><br><br>Nota:<br><br>" +
+      '<div class="q3-akhir">Sekian, terima kasih.<br>Hubungi Sri Cheras Enterprise untuk perkhidmatan terbaik<br>' + ttImg + "<b>(" + esc(c.penandatangan) + ")</b><br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" + esc(c.jawatan) + "</b>" + (QT_INV ? "" : "<br><br>Nota:<br><br>" +
         "Saya ………………………………………… mewakili <b>" + esc(qtTanpaFormat(q.pelanggan.nama)) + "</b> bersetuju untuk membenarkan pihak <b>SRI CHERAS ENTERPRISE</b> sebagai perunding / kontraktor dalam perkara berkaitan dengan <b>" + (q.jenis === "COMSTRA" ? "COMMUNICATION STRATEGY" : esc(q.jenis)) + ".</b>" +
-        "<br><br>NAMA:<br><br>JAWATAN:<br><br>SIGN:<br><br>COP SYARIKAT:<br><br>TARIKH:</div>" +
+        "<br><br>NAMA:<br><br>JAWATAN:<br><br>SIGN:<br><br>COP SYARIKAT:<br><br>TARIKH:") + "</div>" +
       (q.status !== "MUKTAMAD" ? '<p class="slip-draf">DRAF: belum dimuktamadkan (tiada tandatangan)</p>' : "") + "</div>";
   }
 
@@ -3898,7 +3903,7 @@
   }
   function qtKalBaris(e, dis) {
     return (e.kalendar || []).map((k, i) => '<div class="qt-kal s-' + esc(k.siapa) + '"><select data-k="siapa" aria-label="Tindakan oleh"' + dis + ">" + QT_SIAPA.map(([v, t]) => '<option value="' + v + '"' + (v === k.siapa ? " selected" : "") + ">" + t + "</option>").join("") + '</select><input data-k="perkara" maxlength="160" value="' + esc(k.perkara) + '" placeholder="Gerak kerja" aria-label="Gerak kerja"' + dis + ">" +
-      tarikhHtml('data-k="tarikh" aria-label="Tarikh gerak kerja"', k.tarikh, dis) + '<span class="qt-kal-hari small" data-hari></span>' + (dis ? "" : '<button type="button" class="icon-btn" data-action="qt-kal-buang" data-i="' + i + '" aria-label="Buang gerak kerja">✕</button>') + "</div>").join("") || '<p class="small muted">Isi tarikh majlis. Calendar akan disusun secara automatik.</p>';
+      tarikhHtml('data-k="tarikh" aria-label="Tarikh gerak kerja"', k.tarikh, dis) + '<span class="qt-kal-hari small" data-hari></span><span class="qt-kal-akhir">' + qtPlButang(e, "kal", i, k.perkara, k.tarikh) + (dis ? "" : '<button type="button" class="icon-btn" data-action="qt-kal-buang" data-i="' + i + '" aria-label="Buang gerak kerja">✕</button>') + "</span></div>").join("") || '<p class="small muted">Isi tarikh majlis. Calendar akan disusun secara automatik.</p>';
   }
   function qtKalLukis() { const x = document.getElementById("qt-kal"); if (x) { x.innerHTML = qtKalBaris(QT.edit, ""); qtKalAmaran(document.getElementById("quo-editor")); } }
   /** Nama hari di sebelah setiap tarikh, dan amaran jika majlis terlalu dekat. */
@@ -4004,9 +4009,9 @@
     };
     try {
       hal();
-      blok('<div class="qb-atas"><table class="qb-pihak"><tr><th>TETUAN</th></tr><tr><td>' + esc(nama) + "</td></tr><tr><th>ALAMAT</th></tr><tr><td>" + qtKaya(q.pelanggan.alamat) + '</td></tr></table><table class="qb-quo"><tr><th colspan="2">QUOTATION</th></tr>' +
-        [["Tarikh", isoKeHbt(q.tarikh)], ["Perkara", "Communication Strategy"], ["No. Quo. / Inv.", q.no_quo], ["No. Ruj. SCE", q.no_ruj]].map((x) => "<tr><td><b>" + x[0] + "</b></td><td>" + esc(x[1] || "") + "</td></tr>").join("") + "</table></div>");
-      blok('<div class="qb-projek"><u><b>TAJUK PROJEK:</b></u><br>' + qtTebal(q.pengenalan) + (q.untuk ? "<br><b>UNTUK:</b><br>" + qtTebal(q.untuk) : "") + (q.rujukanDbkl ? "<br><b>NO RUJUKAN DBKL: " + esc(q.rujukanDbkl) + "</b>" : "") + "</div>");
+      blok('<div class="qb-atas"><table class="qb-pihak"><tr><th>TETUAN</th></tr><tr><td>' + esc(nama) + "</td></tr><tr><th>ALAMAT</th></tr><tr><td>" + qtKaya(q.pelanggan.alamat) + '</td></tr></table><table class="qb-quo"><tr><th colspan="2">' + qtKotakTajuk("QUOTATION") + '</th></tr>' +
+        [["Tarikh", isoKeHbt(qtKotakTarikh(q))], ["Perkara", "Communication Strategy"], ["No. Quo. / Inv.", q.no_quo], ["No. Ruj. SCE", q.no_ruj]].map((x) => "<tr><td><b>" + x[0] + "</b></td><td>" + esc(x[1] || "") + "</td></tr>").join("") + "</table></div>");
+      blok('<div class="qb-projek"><u><b>TAJUK PROJEK:</b></u><br>' + qtTajukProjek(q.pengenalan) + (q.untuk ? "<br><b>UNTUK:</b><br>" + qtTebal(q.untuk) : "") + (q.rujukanDbkl ? "<br><b>NO RUJUKAN DBKL: " + esc(q.rujukanDbkl) + "</b>" : "") + "</div>");
       unit.forEach(baris);
       const ada = (v) => (v ? rm(v) : "N/A");
       blok('<table class="qb-ringkas"><tr><td>POTONGAN HARGA</td><td>' + esc(qtCukaiNama(q).toUpperCase()) + '</td><td class="r">LAIN-LAIN PERKARA</td><td class="r">' + ada(j.lain_sen) + "</td></tr><tr><td>" + ada(j.potongan_sen) + "</td><td>" + ada(j.cukai_sen) + '</td><td class="r k"><b>JUMLAH BESAR</b></td><td class="r k"><b>' + rm(j.besar_sen) + "</b></td></tr></table>");
@@ -4020,7 +4025,7 @@
       const syarat = String(q.syarat || "").split("\n").map((s) => s.trim()).filter(Boolean), ix = syarat.findIndex((s) => /pilihan terma bayaran/i.test(s)), kaya = syarat.map((s) => T(qtKaya(s)));
       if (ix < 0) kaya.push(...bayar); else kaya.splice(ix + 1, 0, ...bayar);
       blok('<div class="qb-tajuk-terma"><u><b>TERMA & SYARAT:</b></u></div>'); kaya.forEach(blok);
-      blok('<table class="qb-sah"><tr><th>PENGESAHAN PENERIMA SEBUT HARGA & PELANTIKAN</th></tr><tr><td>Saya _________________________________________ mewakili <b>' + esc(tetuan) + "</b> bersetuju untuk membenarkan pihak <b>SRI CHERAS ENTERPRISE</b> sebagai perunding / kontraktor dalam perkara berkaitan dengan <b>COMMUNICATION STRATEGY</b>." +
+      if (!QT_INV) blok('<table class="qb-sah"><tr><th>PENGESAHAN PENERIMA SEBUT HARGA & PELANTIKAN</th></tr><tr><td>Saya _________________________________________ mewakili <b>' + esc(tetuan) + "</b> bersetuju untuk membenarkan pihak <b>SRI CHERAS ENTERPRISE</b> sebagai perunding / kontraktor dalam perkara berkaitan dengan <b>COMMUNICATION STRATEGY</b>." +
         '<table class="qb-isi-sah">' + [["NAMA", ""], ["JAWATAN", ""], ["TANDATANGAN", "t"], ["COP SYARIKAT", "t"], ["TARIKH", ""]].map((x) => '<tr class="' + x[1] + '"><td>' + x[0] + "</td><td>:</td><td></td></tr>").join("") + "</table></td></tr></table>");
       const semua = bekas.querySelectorAll(".qb-hal"); semua.forEach((h, n) => { h.querySelector(".qb-no").textContent = n + 1 + "/ " + semua.length; });
       return '<div class="qb" data-no-tr>' + bekas.innerHTML + "</div>";
@@ -4045,7 +4050,7 @@
     const penting = awal.concat(iklan ? [{ perkara: "Iklan Surat Khabar", tarikh: iklan.tarikh }] : [], pasang ? [{ perkara: "Pemasangan Signboard", tarikh: String(pasang.tarikh || "").split(/\s[–-]\s/)[0] }] : [], akhir);
     const huruf = "abcdefghij";
     const pecah = "</td><td></td><td></td><td></td></tr><tr><td></td><td class=\"q3-blok\">";
-    const blok = '<tr><td></td><td class="q3-blok"><b>Tajuk Permohonan Bagi Cadangan Pemasangan Paparan Iklan Di Tapak Projek Dan Akhbar-Akhbar Ini Adalah Seperti Berikut:</b><br><br>' + qtTebal(q.pengenalan) +
+    const blok = '<tr><td></td><td class="q3-blok"><b>Tajuk Permohonan Bagi Cadangan Pemasangan Paparan Iklan Di Tapak Projek Dan Akhbar-Akhbar Ini Adalah Seperti Berikut:</b><br><br>' + qtTajukProjek(q.pengenalan) +
       (q.untuk ? "<br><br><b>UNTUK:</b><br>" + qtTebal(q.untuk) : "") + (q.rujukanDbkl ? "<br><b>NO RUJUKAN DBKL: " + esc(q.rujukanDbkl) + "</b>" : "") +
       (q.syarat ? pecah + '<div class="q3-syarat"><b>' + qtNl(q.syarat) + "</b></div>" : "") +
       (pelaksanaan.length ? pecah + '<div class="q3-syarat">' + pelaksanaan.map((g, i) => "<b>" + huruf[i] + ". " + esc(g.perkara) + ";</b><br><mark><b>" + esc(g.tarikh || "—") + "</b></mark>").join("<br>") + "</div>" : "") +
@@ -4056,14 +4061,14 @@
     return '<div class="quo">' +
       '<div class="quo-kepala"><div><div class="quo-nama">' + esc(c.nama) + " <small>" + esc(c.noDaftar) + " &nbsp; " + esc(c.tin || "") + '</small></div><div class="q3-alamat"><div class="quo-hq"><b>HEAD OFFICE:</b><br>' + c.alamat.map(esc).join("<br>") + '</div><div class="quo-hq"><b>MANUFACTURE:</b><br>' + (c.manufacture || c.alamat).map(esc).join("<br>") + "</div></div></div></div>" +
       '<div class="q3-kontak"><div class="quo-contact"><b>CONTACT:</b><br>Tel: ' + esc(c.tel) + "<br>Email: " + (c.emelKaedah || c.emel).map(esc).join("<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;") + "</div>" +
-        '<table class="quo-kotak q3-kotak"><tr><th colspan="2">QUOTATION</th></tr><tr><td>Tarikh</td><td>' + esc(qtTarikhDot(q.tarikh)) + "</td></tr><tr><td>No.Quo. Invoice</td><td>" + esc(q.no_quo) + "</td></tr><tr><td>No. Ruj. Syarikat</td><td>" + esc(q.no_ruj) + "</td></tr></table></div>" +
+        '<table class="quo-kotak q3-kotak"><tr><th colspan="2">' + qtKotakTajuk("QUOTATION") + '</th></tr><tr><td>Tarikh</td><td>' + esc(qtTarikhDot(qtKotakTarikh(q))) + "</td></tr><tr><td>No.Quo. Invoice</td><td>" + esc(q.no_quo) + "</td></tr><tr><td>No. Ruj. Syarikat</td><td>" + esc(q.no_ruj) + "</td></tr></table></div>" +
       '<table class="quo-pihak q3-pihak"><tr><th>Kepada</th><th>Hantar kepada</th><th>No. Akaun Syarikat</th></tr><tr><td>' + qtTebal(q.pelanggan.nama) + "<br>" + qtTebal(q.pelanggan.alamat) + "</td><td>" + qtKaya(q.pelanggan.hantarKepada) + '</td><td class="c"><b>' + esc(c.bank) + "<br>" + esc(c.namaAkaun) + "</b></td></tr></table>" +
       '<table class="quo-item q3-item"><thead><tr><th>Item</th><th>Perkara</th><th>Kuantiti</th><th>Harga/ Unit</th><th>Jumlah</th></tr></thead><tbody>' + baris + blok + '</tbody><tfoot class="quo-tutup"><tr><td colspan="5"></td></tr></tfoot></table>' +
       '<table class="quo-ringkas q3-ringkas"><tr><td>POTONGAN HARGA</td><td>CUKAI</td><td>LAIN-LAIN PERKARA</td><td>JUMLAH</td><td class="r"><b>RM ' + rm(j.jumlah_sen) + "</b></td></tr>" +
         "<tr><td><b>" + (j.potongan_sen ? "RM" + rm(j.potongan_sen).replace(/\.00$/, "") : "") + "</b></td><td>" + (j.cukai_sen ? "RM " + rm(j.cukai_sen) : "") + '</td><td class="q3-besar" colspan="2"><b>JUMLAH BESAR</b></td><td class="r q3-besar"><b>RM ' + rm(j.besar_sen) + "</b></td></tr></table>" +
-      '<div class="q3-akhir">Sekian, terima kasih.<br>Hubungi Sri Cheras Enterprise untuk perkhidmatan terbaik<br>' + ttImg + "<b>(" + esc(c.penandatangan) + ")</b><br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" + esc(c.jawatan) + "</b><br><br>Nota :<br><br>" +
+      '<div class="q3-akhir">Sekian, terima kasih.<br>Hubungi Sri Cheras Enterprise untuk perkhidmatan terbaik<br>' + ttImg + "<b>(" + esc(c.penandatangan) + ")</b><br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" + esc(c.jawatan) + "</b>" + (QT_INV ? "" : "<br><br>Nota :<br><br>" +
         "Saya ………………………………………………… mewakili <b>" + esc(qtTanpaFormat(q.pelanggan.nama)) + "</b> bersetuju untuk membenarkan pihak <b>SRI CHERAS ENTERPRISE</b> sebagai perunding / kontraktor dalam perkara berkaitan dengan <b>NOTIS PANDANGAN PENDUDUK SEKITAR (KAEDAH 3).</b>" +
-        "<br><br>NAMA :<br><br>JAWATAN :<br><br>SIGN :<br><br>COP SYARIKAT :<br><br><br><br>TARIKH :</div>" +
+        "<br><br>NAMA :<br><br>JAWATAN :<br><br>SIGN :<br><br>COP SYARIKAT :<br><br><br><br>TARIKH :") + "</div>" +
       (q.status !== "MUKTAMAD" ? '<p class="slip-draf">DRAF: belum dimuktamadkan (tiada tandatangan)</p>' : "") + "</div>";
   }
 
@@ -4081,7 +4086,7 @@
       return '<tr><td class="c">' + (x.sub ? "" : QT_ROMAN[r++] || "") + "</td><td>" + qtNl(i.perkara) + (i.keterangan ? '<div class="quo-ket">' + qtNl(i.keterangan) + "</div>" : "") + '</td><td class="c">' + esc(i.kuantiti) + (i.unit ? " " + esc(i.unit) : "") +
         '</td><td class="q3b-rm"><span>RM</span><span>' + rm(i.harga_sen) + '</span></td><td class="q3b-rm"><span>RM</span><span>' + rm(i.jumlah_sen) + "</span></td></tr>";
     }).join("");
-    const blokTajuk = '<tr><td></td><td>' + (o.tanpaTajukPermohonan ? "" : "Tajuk permohonan bagi cadangan pemasangan paparan iklan di tapak projek adalah seperti berikut:<br><br>") + qtTebal(q.pengenalan) +
+    const blokTajuk = '<tr><td></td><td>' + (o.tanpaTajukPermohonan ? "" : "Tajuk permohonan bagi cadangan pemasangan paparan iklan di tapak projek adalah seperti berikut:<br><br>") + qtTajukProjek(q.pengenalan) +
       (q.untuk ? "<br><br><b>Untuk:</b><br>" + qtTebal(q.untuk) : "") + (o.pihak ? "<br><br><b>PIHAK BERKUASA: &nbsp;&nbsp; " + esc(o.pihak) + "</b>" : "") + (q.rujukanDbkl ? "<br><b>NO. RUJUKAN: &nbsp;&nbsp; " + esc(q.rujukanDbkl) + "</b>" : "") + "</td><td></td><td></td><td></td></tr>";
     const kerja = q.kerja ? '<tr><td class="c">' + (QT_ROMAN[r++] || "") + "</td><td>Kerja-kerja yang dijalankan turut merangkumi:<br>" + qtNl(q.kerja) + "</td><td></td><td></td><td></td></tr>" : "";
     const gm = (q.garisMasa || []).length ? '<tr><td class="c">' + (QT_ROMAN[r++] || "") + '</td><td>Garis masa projek adalah seperti berikut:<table class="q3b-gm"><tr><th>Perkara</th><th>Tarikh</th></tr>' +
@@ -4090,15 +4095,15 @@
       '<div class="q3b-kepala"><div class="q3b-nama">' + esc(c.nama) + '</div><div class="q3b-daftar">' + esc(c.noDaftar) + "<br>" + esc(c.tin || "") + "</div></div>" +
       '<div class="q3b-alamat"><b>Alamat:</b> ' + esc(c.alamatSebaris || c.alamat.join(" ")) + "<br><b>Tel. Pej.:</b> " + esc(c.telSebaris || c.tel) + " , <b>H/P:</b> " + esc(c.hpSebaris || "") + " &nbsp;|&nbsp; <b>Emel:</b> " + (c.emelKaedah || c.emel).map(esc).join(", ") + "</div>" +
       '<div class="q3b-pihak"><table class="q3b-kepada"><tr><td colspan="3"><u>Kepada</u></td></tr><tr><td>Nama</td><td>:</td><td>' + qtKaya(q.pelanggan.nama) + "</td></tr><tr><td>Alamat</td><td>:</td><td>" + qtKaya(q.pelanggan.alamat) + "</td></tr></table>" +
-        '<table class="q3b-kotak"><tr><th colspan="3">' + esc(o.tajukKotak || "QUOTATION") + '</th></tr><tr><td>Tarikh</td><td>:</td><td><b>' + esc(tsl(q.tarikh)) + "</b></td></tr><tr><td>No. Quo.</td><td>:</td><td><b>" + esc(q.no_quo) + "</b></td></tr><tr><td>Ruj. SCE</td><td>:</td><td><b>" + esc(q.no_ruj) + "</b></td></tr></table></div>" +
+        '<table class="q3b-kotak"><tr><th colspan="3">' + esc(qtKotakTajuk(o.tajukKotak || "QUOTATION")) + '</th></tr><tr><td>Tarikh</td><td>:</td><td><b>' + esc(tsl(qtKotakTarikh(q))) + "</b></td></tr><tr><td>No. Quo.</td><td>:</td><td><b>" + esc(q.no_quo) + "</b></td></tr><tr><td>Ruj. SCE</td><td>:</td><td><b>" + esc(q.no_ruj) + "</b></td></tr></table></div>" +
       '<table class="q3b-item"><thead><tr><th>ITEM</th><th>PERKARA</th><th>KUANTITI</th><th>HARGA/UNIT</th><th>JUMLAH</th></tr></thead><tbody>' + baris + blokTajuk + kerja + gm + '</tbody><tfoot class="quo-tutup"><tr><td colspan="5"></td></tr></tfoot></table>' +
       '<table class="q3b-ringkas"><tr><td>Potongan Harga</td><td>Cukai</td><td>Lain-lain perkara</td><td class="r">Jumlah</td><td class="q3b-rm"><b>RM</b><b>' + rm(j.jumlah_sen) + "</b></td></tr>" +
         '<tr><td class="c">' + (j.potongan_sen ? rm(j.potongan_sen) : "-") + '</td><td class="r">' + (j.cukai_sen ? rm(j.cukai_sen) : "-") + '</td><td class="r">' + (j.lain_sen ? rm(j.lain_sen) : "-") + '</td><td class="r"><b>Jumlah Besar</b></td><td class="q3b-rm"><b>RM</b><b>' + rm(j.besar_sen) + "</b></td></tr></table>" +
       '<div class="q3b-terma' + (o.tanpaPecah ? " q3b-sambung" : "") + '"><b><u>Terma &amp; Syarat:</u></b><br><i>' + qtNl(q.syarat) + "</i>" + (q.nota ? "<br><br><i>" + qtNl(q.nota) + "</i>" : "") + "</div>" +
       '<div class="q3b-akhir">Sekian, terima kasih.<br>' + ttImg + "(" + esc(c.penandatangan) + ")<br>" + esc(c.jawatan) + "</div>" +
-      '<div class="q3b-sah">PENGESAHAN SEBUT HARGA SERTA TERMA &amp; SYARAT</div>' +
+      (QT_INV ? "" : '<div class="q3b-sah">PENGESAHAN SEBUT HARGA SERTA TERMA &amp; SYARAT</div>' +
       '<div class="q3b-setuju">Saya ......................................................... mewakili <b>' + esc(qtTanpaFormat(q.pelanggan.nama)) + "</b> bersetuju untuk membenarkan pihak <b>SRI CHERAS ENTERPRISE</b> sebagai perunding / kontraktor dalam perkara berkaitan dengan <b>" + esc(o.perkara || "NOTIS PANDANGAN PENDUDUK SEKITAR (KAEDAH 3)") + ".</b>" +
-        '<table class="q3b-isi"><tr><td>Nama</td><td>:</td></tr><tr><td>Jawatan</td><td>:</td></tr><tr><td>Tandatangan</td><td>:</td></tr><tr><td>Cop Syarikat</td><td>:</td></tr>' + (o.tanpaTarikh ? "" : "<tr><td>&nbsp;</td><td></td></tr><tr><td>Tarikh</td><td>:</td></tr>") + "</table></div>" +
+        '<table class="q3b-isi"><tr><td>Nama</td><td>:</td></tr><tr><td>Jawatan</td><td>:</td></tr><tr><td>Tandatangan</td><td>:</td></tr><tr><td>Cop Syarikat</td><td>:</td></tr>' + (o.tanpaTarikh ? "" : "<tr><td>&nbsp;</td><td></td></tr><tr><td>Tarikh</td><td>:</td></tr>") + "</table></div>") +
       (q.status !== "MUKTAMAD" ? '<p class="slip-draf">DRAF: belum dimuktamadkan (tiada tandatangan)</p>' : "") + "</div>";
   }
 
@@ -4272,7 +4277,7 @@
           qtR("=", "JUMLAH BESAR", "besar", k.besar, "besar") +
         "</div>" + '<p class="small" data-t="amaran" style="color:var(--bad)"' + (k.sah ? " hidden" : "") + ">Ada nilai tidak sah (guna format 1234.50).</p>" +
         '<div class="row-actions" style="margin-top:16px">' + btn("← Kembali", "qt-tutup") + (kunci ? "" : btn("Simpan Draf", "qt-simpan", "primary")) +
-          btn(e.quo_id ? "Pratonton & Cetak" : "Pratonton (belum disimpan)", "qt-cetak") + (e.quo_id && !kunci && ["SUPER_ADMIN", "MANAGEMENT", "PROJECT_MANAGER"].includes(role) ? btn("Muktamadkan", "qt-muktamad") : "") +
+          btn(e.quo_id ? "Pratonton & Cetak" : "Pratonton (belum disimpan)", "qt-cetak") + (e.quo_id ? btn("Cetak Invois", "qt-invois") : "") + (e.quo_id && !kunci && ["SUPER_ADMIN", "MANAGEMENT", "PROJECT_MANAGER"].includes(role) ? btn("Muktamadkan", "qt-muktamad") : "") +
           sunting + (e.quo_id ? btn("Salin sebagai Baharu", "qt-salin") : "") + "</div>" +
       "</section>";
   }
@@ -4297,25 +4302,74 @@
       jumlah: { kasar_sen: k.kasar, untung_sen: k.untung, jumlah_sen: k.jumlah, potongan_sen: k.pot, cukai_sen: k.cuk, lain_sen: k.lain, besar_sen: k.besar } });
     return { quo: q, syarikat: QT.cfg.syarikat };
   }
-  async function qtCetak() {
+  async function qtCetak(inv) {
     let o;
     if (QT.edit.status !== "MUKTAMAD") o = qtDrafUntukCetak(); // draf: apa yang ada dalam borang sekarang, disimpan atau belum
     else { try { o = await LIVE.api("quo.get", { quo_id: QT.edit.quo_id, cetak: true }); } catch (x) { toast(x.message); return; } }
     const q = o.quo, c = Object.assign({}, o.syarikat, qtBankBerkesan(o.quo, o.syarikat)), j = q.jumlah;
     const ttSah = o.tandatangan && /^image\/(png|jpeg)$/.test(o.tandatangan.mime) && /^[A-Za-z0-9+/=]+$/.test(o.tandatangan.data);
     const ttImg = q.status === "MUKTAMAD" && ttSah ? '<img class="quo-tt" src="data:' + o.tandatangan.mime + ";base64," + o.tandatangan.data + '" alt="Tandatangan dan cop">' : '<div class="quo-tt-kosong"></div>';
+    let html; QT_INV = inv || null;
+    try {
     const htmlKaedah = q.jenis === "KAEDAH_3A" ? qtHtml3A(q, c, j, ttImg) : q.jenis === "KAEDAH_3B" ? qtHtml3B(q, c, j, ttImg) :
       q.jenis === "SLU_PARLIMEN" ? qtHtml3B(q, c, j, ttImg, { tajukKotak: "QUOTATION & INVOICE", perkara: "SESI LIBAT URUS", tanpaTajukPermohonan: true, tanpaPecah: true, tanpaTarikh: true }) :
       q.jenis === "LAIN_LAIN" ? qtHtml3B(q, c, j, ttImg, { perkara: qtPerkara(q) || "……………………………", pihak: q.pihakBerkuasa, tanpaTajukPermohonan: true, tanpaPecah: true }) :
       q.jenis === "SLU_PEMBANTAH" ? qtHtmlLU(q, c, j, ttImg) : "";
-    const html = htmlKaedah || (qtCs2(q) ? qtHtmlCs2(q, c, j, ttImg) : qtHtmlComstra(q, c, j, ttImg));
+    html = htmlKaedah || (qtCs2(q) ? qtHtmlCs2(q, c, j, ttImg) : qtHtmlComstra(q, c, j, ttImg));
+    } finally { QT_INV = null; }
     let area = document.getElementById("print-area");
     if (!area) { area = document.createElement("div"); area.id = "print-area"; document.body.appendChild(area); }
     area.innerHTML = html;
-    openInfo({ title: "Pratonton: " + q.no_quo, body: '<div class="slip-pratonton">' + html + "</div>" + (o.tandatanganRalat ? note(o.tandatanganRalat) : "") + note("Klik Cetak, kemudian pilih 'Save as PDF'. Nama fail cadangan: QUOTATION " + (q.jenis === "COMSTRA" ? "COMM. STRATEGY" : q.jenis === "KAEDAH_3A" ? "KAEDAH 3A" : q.jenis === "KAEDAH_3B" ? "KAEDAH 3B" : q.jenis === "SLU_PARLIMEN" ? "SESI LIBAT URUS DENGAN PARLIMEN" : q.jenis === "SLU_PEMBANTAH" ? "SESI LIBAT URUS DENGAN PEMBANTAH" : q.jenis === "LAIN_LAIN" ? qtPerkara(q) : q.jenis) + " " + (/^TETUAN\b/i.test(qtTanpaFormat(q.pelanggan.nama)) ? "" : "TETUAN ") + qtTanpaFormat(q.pelanggan.nama).toUpperCase()), actions: btn("Cetak / Simpan PDF", "gj-print", "primary") });
+    openInfo({ title: (inv ? "Pratonton Invois: " : "Pratonton: ") + q.no_quo, body: '<div class="slip-pratonton">' + html + "</div>" + (o.tandatanganRalat ? note(o.tandatanganRalat) : "") + note("Klik Cetak, kemudian pilih 'Save as PDF'. Nama fail cadangan: " + (inv ? "INVOICE " : "QUOTATION ") + (q.jenis === "COMSTRA" ? "COMM. STRATEGY" : q.jenis === "KAEDAH_3A" ? "KAEDAH 3A" : q.jenis === "KAEDAH_3B" ? "KAEDAH 3B" : q.jenis === "SLU_PARLIMEN" ? "SESI LIBAT URUS DENGAN PARLIMEN" : q.jenis === "SLU_PEMBANTAH" ? "SESI LIBAT URUS DENGAN PEMBANTAH" : q.jenis === "LAIN_LAIN" ? qtPerkara(q) : q.jenis) + " " + (/^TETUAN\b/i.test(qtTanpaFormat(q.pelanggan.nama)) ? "" : "TETUAN ") + qtTanpaFormat(q.pelanggan.nama).toUpperCase()), actions: btn("Cetak / Simpan PDF", "gj-print", "primary") });
     modal.classList.add("modal-slip"); modal.addEventListener("close", () => modal.classList.remove("modal-slip"), { once: true });
     // Format baharu: muatkan halaman A4 pada lebar skrin (telefon)
     const pr = modal.querySelector(".slip-pratonton .qb"); if (pr) { const l = pr.parentNode.clientWidth - 32; if (l > 0 && l < 794) pr.style.zoom = String(l / 794); }
+  }
+  /** Invois (19/12/2026): cetakan sama dengan quotation, tajuk INVOICE, tanpa ruang pengesahan, tarikh dipilih (tidak disimpan). */
+  function qtInvois() {
+    openForm({ live: true, title: "Cetak Invois", submit: "Pratonton Invois", intro: note("Invois menggunakan isi quotation ini. Perkataan QUOTATION ditukar kepada INVOICE, ruang pengesahan dibuang, dan tarikh di kotak atas ikut tarikh yang dipilih. Tarikh ini tidak disimpan."),
+      fields: [{ name: "tarikh", label: "Tarikh invois", type: "date", required: true, value: TODAY }],
+      onSubmit: (d) => qtCetak({ tarikh: d.tarikh || TODAY }) });
+  }
+  /** Jadual gerak kerja quotation → Planner (19/12/2026). Sumber: calendar CS (kal) atau Tarikh Penting 3A/3B (gm). */
+  const qtPlKunci = (e, perkara, tarikh) => (e.quo_id || "baru") + "|" + perkara + "|" + tarikh;
+  function qtPlAda(e, perkara, tarikh) {
+    if (QT.plHantar.has(qtPlKunci(e, perkara, tarikh))) return true;
+    const l = LD.planner && LD.planner.aktiviti; if (!l || !e.no_quo) return false;
+    return l.some((a) => a.status !== "DIBUANG" && String(a.keterangan || "").indexOf(e.no_quo) >= 0 && String(a.tajuk || "").indexOf(perkara) === 0);
+  }
+  const qtPlButang = (e, sumber, i, perkara, tarikh) => {
+    if (!e.quo_id || !String(perkara || "").trim()) return "";
+    const ada = qtPlAda(e, perkara, tarikh);
+    return '<button type="button" class="btn small qt-pl' + (ada ? " sudah" : "") + '" data-action="qt-planner" data-sumber="' + sumber + '" data-i="' + i + '" title="' + (ada ? "Sudah dimasukkan ke Planner" : "Masukkan gerak kerja ini ke Planner") + '">' + (ada ? "✓ Planner" : "+ Planner") + "</button>";
+  };
+  function qtTarikhTeks(t) {
+    const iso = []; String(t || "").replace(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/g, (m, d, b, y) => { iso.push(y + "-" + ("0" + b).slice(-2) + "-" + ("0" + d).slice(-2)); return m; });
+    iso.sort(); return { mula: iso[0] || "", akhir: iso.length > 1 ? iso[iso.length - 1] : "" };
+  }
+  function qtKePlanner(sumber, i) {
+    qtBaca(); const e = QT.edit; if (!e) return;
+    const r = sumber === "kal" ? (e.kalendar || [])[i] : (e.garisMasa || [])[i]; if (!r) return;
+    const perkara = String(r.perkara || "").trim(), t = sumber === "kal" ? { mula: r.tarikh || "", akhir: "" } : qtTarikhTeks(r.tarikh);
+    if (qtPlAda(e, perkara, r.tarikh) && !confirm("Gerak kerja ini sudah dimasukkan ke Planner. Masukkan sekali lagi?")) return;
+    const tetuan = qtTanpaFormat(e.pelanggan && e.pelanggan.nama).replace(/\s+/g, " ").trim();
+    const prog = e.jenis === "COMSTRA" ? "CS" : e.jenis === "KAEDAH_3A" ? "3A" : e.jenis === "KAEDAH_3B" ? "3B" : /^SLU_/.test(e.jenis) ? "SLU" : "LAIN";
+    openForm({ live: true, title: "Masuk Planner", submit: "Simpan ke Planner", intro: note("Aktiviti dicipta dalam Planner atas nama anda (status Dirancang). Boleh disunting atau dipadam kemudian dalam Planner."), fields: [
+      { name: "tajuk", label: "Tajuk", required: true, full: true, maxlength: 200, value: (perkara + (tetuan ? " – " + tetuan : "")).slice(0, 200) },
+      { name: "tarikh_mula", label: "Tarikh mula", type: "date", required: true, value: t.mula || TODAY },
+      { name: "tarikh_akhir", label: "Tarikh akhir (pilihan)", type: "date", value: t.akhir, help: "Kosong = sama dengan tarikh mula." },
+      { name: "masa_mula", label: "Masa (pilihan)", type: "time", value: "" },
+      { name: "kategori", label: "Kategori", type: "select", required: true, options: PL_KAT_CIPTA.map((k) => [k, PL_KAT[k]]), value: sumber === "kal" ? "PROGRAM" : "DBKL" },
+      { name: "keterangan", label: "Keterangan", type: "textarea", full: true, maxlength: 2000, value: "Daripada quotation " + (e.no_quo || "") + (e.no_ruj ? " (" + e.no_ruj + ")" : "") + (tetuan ? "\n" + tetuan : "") + (sumber === "gm" && r.tarikh ? "\nTarikh dalam quotation: " + String(r.tarikh).replace(/\s+/g, " ") : "") }
+    ], onSubmit: async (d) => {
+      try {
+        const o = await LIVE.api("planner.save", Object.assign(d, { penerima: LIVE_USER.emel, status: "DIRANCANG", jenis_program: prog }));
+        if (LD.planner && LD.planner.aktiviti && o.aktiviti) plGanti(o.aktiviti);
+        QT.plHantar.add(qtPlKunci(e, perkara, r.tarikh));
+        toast("Dimasukkan ke Planner (" + plJulat(d.tarikh_mula, d.tarikh_akhir || d.tarikh_mula) + ").");
+      } catch (x) { toast(x.message); }
+      refresh();
+    } });
   }
   function qtTandatangan() {
     openForm({ live: true, title: "Imej Tandatangan + Cop", submit: "Muat Naik", intro: note("Imej ini dicetak pada quotation yang telah dimuktamadkan sahaja. Gunakan PNG berlatar putih/lutsinar."), fields: [{ name: "imej", label: "Imej (PNG/JPEG)", type: "file", required: true, full: true }],
@@ -5532,6 +5586,8 @@
     "qt-tutup"() { if (qtBerubah() && !window.confirm("Ada perubahan yang belum disimpan. Keluar tanpa simpan?")) return; QT.edit = null; refresh(); window.scrollTo(0, 0); },
     "qt-simpan"() { return qtSimpan(); },
     "qt-cetak"() { return qtCetak(); },
+    "qt-invois"() { qtInvois(); },
+    "qt-planner"(el) { qtKePlanner(el.dataset.sumber, +el.dataset.i); },
     "qt-buang"(el) { qtBuang(el.dataset.id); },
     "qt-fmt"(el) { qtFormat(el); },
     "qt-akaun-ganti"() { closeModal(); qtBaca(); qtAkaunGanti(QT.edit); toast("Ayat akaun ditukar. Tekan Simpan Draf."); refresh(); },
