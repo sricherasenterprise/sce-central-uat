@@ -364,6 +364,8 @@ window.SCE_KAMUS_EN = {
   "Isi tarikh majlis dahulu (hh/bb/tttt).": "Enter the event date first (dd/mm/yyyy).",
   "Tiada tarikh": "No date",
   "Tarikh majlis sudah lepas.": "The event date has passed.",
+  "Fi Penyeteman Sekuriti (LHDN) (RM)": "Security Stamping Fee (LHDN) (RM)",
+  "Fi Penyeteman Sekuriti (LHDN)": "Security Stamping Fee (LHDN)",
   "Terma dan Syarat": "Terms and Conditions", "Bayaran (%)": "Payment (%)", "Tempoh kerja (hari bekerja)": "Work period (working days)", "Tarikh acara": "Event date",
   "Tempat acara": "Event venue", "Terma lain (pilihan)": "Other terms (optional)", "Jumlah kasar (semua item)": "Gross total (all items)", "Potongan harga": "Discount",
   "Cukai": "Tax", "Lain-lain perkara": "Other items", "Ada nilai tidak sah (guna format 1234.50).": "Some values are invalid (use the format 1234.50).",

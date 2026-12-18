@@ -1161,6 +1161,8 @@ button.link-btn.sibuk::before, button.text-link.sibuk::before { margin-right: 6p
 .qt-fmt-btn.f-bold { font-weight: 800; } .qt-fmt-btn.f-italic { font-style: italic; font-family: Georgia, serif; } .qt-fmt-btn.f-underline { text-decoration: underline; }
 .qt-kaya { min-height: 64px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .qt-kaya.satu { min-height: 40px; }
+.qt-ket-kaya { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.qt-kaya[data-kosong]:empty::before { content: attr(data-kosong); color: var(--text-3); pointer-events: none; }
 .qt-kaya[aria-readonly] { background: var(--surface-sunk); color: var(--text-2); }
 .qt-akaun-beza { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s2); padding: var(--s3) var(--s4); border: 1px solid var(--bad); border-radius: var(--r-sm); background: var(--bad-tint); color: var(--text); }
 .qt-banding { display: grid; gap: 4px; margin: var(--s3) 0 0; } .qt-banding dt { color: var(--text-2); font-size: var(--fs-label); } .qt-banding dd { margin: 0 0 var(--s2); overflow-wrap: anywhere; }
